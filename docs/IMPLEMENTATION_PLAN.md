@@ -1,6 +1,9 @@
 # Atlas Control Plane Web UI completion plan
 
-Status: Phase 7 verified; Atlas `82207f7` adoption planned; production release remains blocked
+Status: every phase below is implemented and gated (Phase 7, the Atlas `82207f7` adoption, the
+global artifacts page, status enforcement, AI authoring D3/D4, approval reminders D2b/D2c);
+production release remains blocked only on the operator deployment inputs listed in
+`RELEASE_READINESS.md` and `runbooks/release.md` (last updated 2026-10-31)
 
 Date: 2026-07-20
 

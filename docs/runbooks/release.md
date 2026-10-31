@@ -216,8 +216,9 @@ database merely because the UI artifact was rolled back.
 ## Current hard stop
 
 Atlas `82207f7` implements expiring/capped dashboard sessions and login rate limiting, so the old
-backend token-lifecycle P0 is closed. The current flow-designer candidate has not yet adopted or
-fully requalified the new session metadata, Retry-After UX, token fields, atomic save, event
-cursor, heartbeat, or rejected-body transport contract. Do not deploy until
-`ATLAS_82207F7_ADOPTION_PLAN.md` is complete, the full matrix is rerun, and deployment-specific
-origins/secrets/proxy/backup/log inputs are recorded.
+backend token-lifecycle P0 is closed, and flow-designer has adopted and requalified its contracts
+(`ATLAS_82207F7_ADOPTION_PLAN.md` is complete; the latest full matrix in `RELEASE_READINESS.md`
+ran against Atlas `375ac85` on 2026-10-31). No code gate blocks a release. Do not deploy until the
+deployment-specific inputs in "Required release inputs" above — exact origins, secret store,
+proxy, backup/restore drill, log sink, and the written P0 risk acceptance — are recorded, and the
+full matrix has been rerun against the exact Atlas commit being deployed.

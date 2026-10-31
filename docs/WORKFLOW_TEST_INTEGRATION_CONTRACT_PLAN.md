@@ -1,6 +1,8 @@
 # Workflow Test and Application Interface Contract Plan
 
-Status: **proposed; not implemented**
+Status: **implemented** — Milestone A accepted 2026-07-31 (flow-designer `82aec64`), Milestone B
+landed in Atlas (`15c4876`), Milestone C committed 2026-07-31 (`b00406e`); the pack UI that
+followed is in `WORKFLOW_PACK_UI_PLAN.md`. This document is kept as the design record.
 
 Planning date: 2026-07-31 (Asia/Bangkok)
 
