@@ -1,16 +1,18 @@
 # Atlas backend integration contract
 
-Status: Atlas status-enforcement adoption is implemented and requalified on 2026-08-10 against
-`bc49652` plus the local Atlas falsy-status validation fix; production release still requires
-deployment/operator inputs recorded in `docs/RELEASE_READINESS.md`.
+Status: full release matrix requalified on 2026-10-31 against Atlas `375ac85` (`main`); production
+release still requires deployment/operator inputs recorded in `docs/RELEASE_READINESS.md`.
 
-Date inspected: 2026-08-10
+Date inspected: 2026-10-31
 
 Atlas checkout: `/Users/seal/Documents/GitHub/atlas-control-plane`
 
-Current Atlas checkout inspected: base commit `bc49652` (main; includes PR #54 jobs run filtering
-and PR #55 workflow status enforcement) plus local working-tree validation changes for falsy
-workflow statuses. The existing flow-designer implementation is certified against the additive
+Current Atlas checkout inspected: commit `375ac85` (main; includes PR #54 jobs run filtering, PR #55
+workflow status enforcement, PR #56 falsy-status rejection, PR #57 AI draft authoring, PR #59
+approval reminders and AI draft hardening, PR #60 doc corrections, and the `notify/` sidecar).
+Against `bc49652` the API surface gained one route (`POST /api/workflows/{id}/test-approval-webhook`)
+and the `approval_webhook_url` / `approval_overdue_hours` policy keys; see `RELEASE_READINESS.md`
+for the function-level diff. The existing flow-designer implementation is certified against the additive
 contracts used by this frontend; the historical `82207f7` and `595ef62` matrices remain
 compatibility evidence only. The logical adoption commits are recorded in
 `docs/RELEASE_READINESS.md`.
@@ -283,7 +285,7 @@ Atlas's effective artifact file cap.
 
 Ground truth: `atlas/workflows.py`, `docs/specs/workflow-definition.schema.json`,
 `docs/specs/workflow-visual-builder-spec-en.md`, and
-`docs/specs/workflow-trigger.schema.json`. Node semantics remain compatible at Atlas `bc49652`;
+`docs/specs/workflow-trigger.schema.json`. Node semantics remain compatible at Atlas `375ac85`;
 the workflow root additionally supports `default_reply`.
 
 | Editor concept                                | Atlas representation                                         | Status                          | Request fields (Atlas)                                                                                                                                                                                                   | Round-trip                                                                                                      | Validation (Atlas)                                                              | UI when unsupported                                            |
@@ -311,7 +313,7 @@ Where the parser is strict and where it is not, and why the distinction matters:
 - **Fails closed on parse** — an unknown node type, an unknown condition type, any field the schema does not declare (which is how a React Flow `position` or an edge `label` can never reach Atlas), duplicate node ids, and a blank entry in a string list. These make the workflow unopenable, and the UI says so instead of loading the part it understood and deleting the rest on the next save.
 - **Opens, then flags** — rules the published schema adds but Atlas's runtime validator does not enforce: an artifact key that is not an identifier, an empty `artifact_in` list, a non-identifier node id. Atlas legitimately stores these (a pack import can write one), so refusing to open them would leave a workflow uneditable by the only tool that can fix it.
 
-## Mutation endpoint map (current at Atlas `bc49652`)
+## Mutation endpoint map (current at Atlas `375ac85`)
 
 Every row was read out of `atlas/app.py`'s dispatcher and its handler, then re-checked by an independent pass. `PUT` and `DELETE` are genuinely routed (`atlas/app.py:164-174`); the complete `PUT` set is users, tokens, workflows, and workflow-triggers, and everything else updates by `POST` to the collection.
 
@@ -345,7 +347,8 @@ Rejections are always a single `{"error": "<one sentence>"}` with status 400 —
 ## Job event SSE contract
 
 Verified against `atlas/app.py` (`_stream_job_events`, `_is_authorized`), `atlas/db.py`
-(`get_job_events_after`), and `docs/specs/openapi.yaml`. Atlas commit `bc49652`.
+(`get_job_events_after`), and `docs/specs/openapi.yaml`. Atlas commit `375ac85` (all three
+functions byte-identical to `bc49652`).
 
 - **Endpoint:** `GET /api/jobs/{job_id}/events?after=<seq>` → `Content-Type: text/event-stream`, `Connection: close`.
 - **Resume:** `after` is an **exclusive** lower bound (`seq > after`, default `0`) — resume from the last confirmed sequence. It is the only query parameter; there is **no** `Last-Event-ID`, `limit`, or `timeout`.
@@ -476,7 +479,7 @@ a codegen pass from the OpenAPI document.
 ## Role and permission matrix (UI gating only)
 
 Atlas enforces these centrally in `_dispatch`; the frontend mirrors them **only** to hide/disable
-actions (UX). Never use this as the security boundary. Re-verified unchanged at Atlas `bc49652`.
+actions (UX). Never use this as the security boundary. Re-verified unchanged at Atlas `375ac85`.
 
 Role → permissions:
 
@@ -518,7 +521,7 @@ Route → required permission (used to decide which UI actions to show):
 
 ## Contract questions resolved by source inspection
 
-Verified against Atlas `bc49652`; these are settled facts, not reasons to create a second backend:
+Verified against Atlas `375ac85`; these are settled facts, not reasons to create a second backend:
 
 - **Browser session cookie:** Atlas issues none (bearer-token only). flow-designer owns the browser session cookie and holds the Atlas bearer server-side.
 - **Dashboard-session lifecycle:** login sessions expire after 8 hours by default, only five

@@ -1,9 +1,10 @@
 # Phase 7 release readiness
 
-Status: **Atlas `bc49652` Flow requalification verified; production release blocked; Atlas
-falsy-status fix verified in the local working tree**
+Status: **Atlas `375ac85` full release matrix green (2026-10-31); production release blocked on
+operator-owned deployment inputs**
 
-Current evidence date: 2026-08-10 (Asia/Bangkok)
+Current evidence date: 2026-10-31 (Asia/Bangkok)
+Previous evidence date: 2026-08-10 (Asia/Bangkok)
 Original Phase 7 evidence date: 2026-07-21 (Asia/Bangkok)
 
 Adoption commits: `6619542`, `ef83d08`, `701027d`, and `8671e08`; the release-evidence update is
@@ -18,6 +19,47 @@ reset, or used as proof of a pristine commit.
 Atlas `82207f7` was clean and its completion gate was GREEN before this pass. The adoption
 implementation and requalification below cover its additive contracts; the original `595ef62`
 matrix remains historical compatibility evidence only.
+
+## 2026-10-31 Atlas `375ac85` requalification
+
+Flow Designer `ff334bb` (`main`, clean tracked tree) was requalified against Atlas `375ac85`
+(`main`; `atlas/` had no uncommitted changes). Atlas was read only. Every command below ran
+once, serially, from one script, each with its exit code captured; nothing was retried. The
+contract and browser suites booted their own isolated Atlas instances from the checkout (temp
+SQLite, ephemeral ports, stub thClaws worker, `127.0.0.1:9` unreachable worker, `zz-` specs
+last), as `tests/contract/atlas-instance.ts` and `tests/e2e/global-setup.ts` describe. Build and
+scan ran with throwaway `SESSION_SECRET` / `ATLAS_API_ORIGIN` canaries. Toolchain: Bun 1.3.14,
+Node v25.2.1 (dev/test only), Python 3.14.3.
+
+| Check       | Command                 | Exit | Result                                                                                                          |
+| ----------- | ----------------------- | ---- | --------------------------------------------------------------------------------------------------------------- |
+| Formatting  | `bun run format:check`  | 0    | All matched files use Prettier code style                                                                       |
+| ESLint      | `bun run lint`          | 0    | 0 errors, 12 pre-existing warnings (10 `react-refresh/only-export-components`, 2 `react-hooks/exhaustive-deps`) |
+| TypeScript  | `bun run typecheck`     | 0    | No errors                                                                                                       |
+| Unit        | `bun run test`          | 0    | 28 files, 667 passed                                                                                            |
+| Contract    | `bun run test:contract` | 0    | 8 files, 182 passed, 3 skipped (the three "(skipped)" placeholder blocks that only run without Atlas)           |
+| Stream      | `bun run test:stream`   | 0    | 2 files, 27 passed                                                                                              |
+| Browser     | `bun run test:e2e`      | 0    | 159 passed in 5.6 min, 0 flaky, 0 skipped                                                                       |
+| Build       | `bun run build`         | 0    | Nitro preset `node-server`                                                                                      |
+| Bundle scan | `bun run scan:bundle`   | 0    | 67 files, no forbidden symbols, canary values absent, positive control present                                  |
+
+**Skipped:** `bun run test:remote` did not run. Its `globalSetup` refuses any Node other than 24.x
+and this machine resolves Node v25.2.1 with no 24.x binary installed; the last recorded
+`test:remote` pass (Node `v24.14.0`, `1 passed`) stands as the only remote-like evidence.
+
+**Contract delta `bc49652..375ac85`, from a function-level diff of `atlas/app.py` and
+`atlas/db.py`:** `ROLE_PERMISSIONS`, `_required_permission`, `_dispatch`, `_is_authorized`,
+`_stream_job_events`, `ROLES`, and `get_job_events_after` are byte-identical. The router
+(`_handle_api`) gained exactly one route, `POST /api/workflows/{id}/test-approval-webhook`;
+deliveries gained a `payload` column; `_validate_workflow_status` now rejects non-string
+statuses (the falsy-status fix, previously verified only in the local tree, is committed as
+`7481e7c`); the workflow policy schema gained `approval_webhook_url` and
+`approval_overdue_hours`. All of these were adopted in August (D2c-2) and are already in
+`BACKEND_INTEGRATION.md`; no contract change was found that flow-designer did not already
+implement, and no flow-designer defect surfaced. The "verified against" claims in
+`BACKEND_INTEGRATION.md` were bumped to `375ac85` on this evidence.
+
+Production remains blocked on the operator-owned deployment inputs listed below.
 
 ## 2026-08-10 status-enforcement requalification
 
