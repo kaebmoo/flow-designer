@@ -152,10 +152,12 @@ Backend follow-up:
 - Publish safe read-only configuration metadata.
 - Add authenticated, audited mutation endpoints for settings that are intended to be operator-controlled.
 
-## Resolved in Atlas `82207f7`; frontend adoption pending
+## Resolved in Atlas `82207f7`; adopted by flow-designer
 
-These entries are no longer backend gaps. They remain release work until flow-designer removes
-its old assumptions and the full matrix passes against the new Atlas target.
+These entries are no longer backend gaps. flow-designer adopted both on 2026-07-21 (commits
+`6619542`, `ef83d08`, `701027d`, `8671e08`) and the full matrix passes against the new Atlas
+target; see `RELEASE_READINESS.md`. The adoption lists below are kept as the record of what
+changed.
 
 ### Auth token lifecycle
 
@@ -175,14 +177,16 @@ The backend P0 recorded against `595ef62` is fixed by Atlas commit `60d4190`, pr
 Atlas's hermetic gate completed GREEN at `82207f7`. The old flow-designer contract suite also
 passes 136 + 3 skipped, proving backward compatibility but not adoption of the new behavior.
 
-Remaining frontend/release work:
+Frontend adoption (done in `ef83d08`, requalified in `RELEASE_READINESS.md`):
 
-- adopt and validate session metadata, expiry warning, session-cap outcomes, real Retry-After
-  countdown, and token lifecycle fields;
-- align `SESSION_MAX_AGE` with Atlas's `ATLAS_SESSION_TOKEN_TTL_SECONDS` operationally;
-- retain a reverse-proxy login limit as defense in depth;
-- rerun the full release matrix and record a new production decision. Until then production is
-  blocked by incomplete integration/requalification, not by a missing Atlas token lifecycle.
+- session metadata, expiry warning, session-cap outcomes, real Retry-After countdown, and token
+  lifecycle fields are adopted and validated;
+- the full release matrix was rerun and a new production decision recorded.
+
+Still operator-owned at deployment:
+
+- align `SESSION_MAX_AGE` with Atlas's `ATLAS_SESSION_TOKEN_TTL_SECONDS`;
+- retain a reverse-proxy login limit as defense in depth.
 
 ### Rejected-body connection desync
 
@@ -199,9 +203,9 @@ closes the connection on every unread-body rejection/success path. It also suppl
 `HEAD` behavior and JSON `405`/`Allow` handling for unsupported methods. The Atlas gate mutation
 locks the rejection path.
 
-Frontend adoption pending:
+Frontend adoption (done in `6619542`):
 
-- Remove flow-designer's forced `Connection: close` on POST/PUT and its stale comments.
+- flow-designer's forced `Connection: close` on POST/PUT and its stale comments are removed.
 - The client validates `content-type` before parsing, so a 501 HTML page is normalised to an `AtlasError` rather than crashing a JSON parse.
 - Keep and reinterpret `tests/contract/auth.contract.test.ts` as proof that repeated rejected
   POSTs succeed **without** the client workaround.

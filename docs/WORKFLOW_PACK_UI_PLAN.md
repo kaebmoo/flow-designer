@@ -1,6 +1,7 @@
 # Milestone D plan — Pack export/import UI
 
-Status: planned 2026-07-31. Implementer: Codex. Independent verifier: Claude.
+Status: **implemented** — committed 2026-07-31 (flow-designer `a4e3a93`). Planned 2026-07-31.
+Implementer: Codex. Independent verifier: Claude.
 Baseline: Flow Designer `b00406e` (Milestone C accepted). Atlas target:
 `15c4876aa4f86e109a3cc52d6a299f46791053a2` — **read-only, must stay clean and at exactly this
 commit before, during, and after implementation.** thClaws must not be touched.
