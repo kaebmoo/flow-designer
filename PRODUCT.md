@@ -68,6 +68,9 @@ it does not.
 
 ## Capabilities and Constraints
 
+- Flow Designer is the product GUI for Atlas. The earlier `atlas-control-web` console was
+  retired on 2026-11-30; what it offered and where each capability went is recorded in
+  `docs/ATLAS_CONTROL_WEB_RETIREMENT.md`.
 - Surfaces present: auth/login, dashboard, fleet, workspaces, jobs,
   conversations, workflows (index + canvas editor `_app/workflows.$id`), runs
   (index + detail), triggers, deliveries, artifacts, usage, audit, settings,

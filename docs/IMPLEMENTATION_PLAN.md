@@ -272,3 +272,39 @@ both, plus the ledger changes that make a reminder's fate visible.
 
 Gate: `lint`, `format:check`, `typecheck`, `test`, `test:contract`, `scan:bundle`,
 `build`, full Playwright suite. See `docs/CHECKLIST.md` for the acceptance list.
+
+## Governance proof U0 — atlas-control-web retirement record (2026-12-01) — Completed, awaiting owner gate
+
+Stage U0 of the Atlas governance-proof plan (`docs/plans/governance-proof-plan.md` §5 row U0 and
+§9 in the Atlas repository). Docs only; no code, route or Atlas contract change.
+
+Plan:
+
+- Read the retired console read-only (`_archive/atlas-control-web`: `src/app.tsx`,
+  `src/lib/api.ts`, `ARCHITECTURE.md`, `git log -2`) and list every capability it had.
+- Compare each against flow-designer's routes and code as present, absent (plan §9
+  disposition) or present-but-different.
+- Check the four behaviors from its last local commit `4f39635` against flow-designer's code
+  and tests. File real gaps in `ATLAS_LIMITATIONS.md` when they are Atlas's, otherwise as
+  flow-designer follow-ups.
+- Link the record from `PRODUCT.md` and `docs/README.md` without changing `PRODUCT.md`'s
+  out-of-scope list (that is the owner's U5 decision).
+
+Close-out:
+
+- `docs/ATLAS_CONTROL_WEB_RETIREMENT.md` records the retirement facts, 31 capability rows and
+  the `4f39635` checks. Role-gated reads, error surfacing and JSON input validation are present;
+  draft-vs-active is present except the trigger-fire notice. Four flow-designer follow-ups
+  (F1–F4) are filed in the record; none is an Atlas limitation, so `ATLAS_LIMITATIONS.md` is
+  unchanged. None is scheduled.
+- `BACKEND_INTEGRATION.md` records the contract run against Atlas `5cdb931` (branch
+  `feat/g1-gate-approvers`, not yet on `main`). G1 adoption stays with U1 and U2; U2 also
+  needs G4.
+- Still to tick in the Atlas repository (this run did not edit it): plan §5 row U0 (☐ → ✅),
+  the plan §9 row for `4f39635` (point it at this record), one `PROGRESS.md` close-out row and
+  one `CHANGELOG.md` Unreleased entry.
+- Doc drift found: `docs/README.md` said run file uploads and pack import/export were
+  API-only; corrected here because this change links the record from that file. Not fixed
+  here: the troubleshooting row in both web user guides (`web-user-guide-en.md:689`,
+  `web-user-guide-th.md:671`) still says attaching a file to a run is API-only.
+- **Gate:** the owner confirms U0 before U1 starts.

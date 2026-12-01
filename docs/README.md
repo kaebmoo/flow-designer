@@ -10,8 +10,7 @@ This project is the web UI for the existing Atlas Control Plane. It is not a sec
 The two guides above are for operators: navigation, fleet, jobs, the workflow
 editor, test runs, runs and approvals, triggers, deliveries, the artifact
 ledger, usage, and audit — including what is deliberately out of scope today
-(ad-hoc job composition, run file uploads, and solution-pack import/export
-remain API-only; see
+(ad-hoc job composition remains API-only; see
 [Atlas's own Web User Guide](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-en.md)
 for the minimal embedded ops console that ships with Atlas itself).
 
@@ -53,6 +52,7 @@ Everything below this section is engineering documentation.
 - [Claude Code prompt pack for the workflow interface work](WORKFLOW_TEST_INTEGRATION_CONTRACT_CLAUDE_PROMPTS.md)
 - [Test plan for the workflow interface work](WORKFLOW_TEST_INTEGRATION_CONTRACT_TEST_PLAN.md)
 - [Atlas limitations and backend backlog](ATLAS_LIMITATIONS.md)
+- [atlas-control-web retirement and parity record](ATLAS_CONTROL_WEB_RETIREMENT.md) — the retired console, capability by capability, against this UI
 - [ADR-0001: Atlas is the source of truth](adr/0001-atlas-is-source-of-truth.md)
 
 ## Runbooks

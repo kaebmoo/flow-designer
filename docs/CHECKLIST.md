@@ -769,3 +769,29 @@ discrimination on the deliveries ledger, and the error presentation.
       line), BACKEND_INTEGRATION (endpoint, policy keys, `payload`,
       `overdue_level`, the `max_minutes` semantics change), ATLAS_LIMITATIONS
       (the `blocked`-only-from-drift entry is superseded for reminders).
+
+## Governance proof U0 — atlas-control-web retirement record (2026-12-01)
+
+Docs only. Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U0 and §9.
+
+- [x] `docs/ATLAS_CONTROL_WEB_RETIREMENT.md` states when and why the console was retired and
+      where the archive lives (GitHub archived at `8e86aa6`, checked with `gh repo view` on
+      2026-12-01; the local-only commit `4f39635`).
+- [x] Every capability of the retired console has a row: present (route or component),
+      absent (plan §9 disposition) or present-but-different (what differs).
+- [x] The four `4f39635` behaviors are checked against code, with tests cited where they
+      exist: role-gated reads, draft vs active runs, error surfacing, JSON input validation.
+      Sidebar hiding and the render-error boundary are code-only.
+- [x] Real gaps are filed: F1–F4 as flow-designer follow-ups in the record. None is an Atlas
+      limitation, so `ATLAS_LIMITATIONS.md` is unchanged.
+- [x] `PRODUCT.md` and `docs/README.md` link the record; `PRODUCT.md`'s out-of-scope list is
+      unchanged.
+- [x] `BACKEND_INTEGRATION.md` records the check against Atlas `5cdb931` (branch
+      `feat/g1-gate-approvers`, not yet on `main`): `bun run test:contract` 182 passed /
+      3 skipped with `ATLAS_REPO_PATH` at a frozen worktree of that commit.
+- [x] Gate green: `lint`, `format:check`, `typecheck`, `test`, `scan:bundle`, `build`. No new
+      check and no mutation test: the stage adds no code. No e2e run: no route or mutation.
+- [x] Independent review of the diff by a fresh reviewer context.
+- [ ] Owner confirms the U0 gate.
+- [ ] Tick in the Atlas repository later: plan §5 row U0, the plan §9 `4f39635` row, one
+      `PROGRESS.md` row and one `CHANGELOG.md` Unreleased entry.
