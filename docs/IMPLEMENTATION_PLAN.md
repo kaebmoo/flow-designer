@@ -273,7 +273,7 @@ both, plus the ledger changes that make a reminder's fate visible.
 Gate: `lint`, `format:check`, `typecheck`, `test`, `test:contract`, `scan:bundle`,
 `build`, full Playwright suite. See `docs/CHECKLIST.md` for the acceptance list.
 
-## Governance proof U0 — atlas-control-web retirement record (2026-12-01) — Completed, awaiting owner gate
+## Governance proof U0 — atlas-control-web retirement record (2026-12-01) — Completed, gate confirmed
 
 Stage U0 of the Atlas governance-proof plan (`docs/plans/governance-proof-plan.md` §5 row U0 and
 §9 in the Atlas repository). Docs only; no code, route or Atlas contract change.
@@ -307,4 +307,4 @@ Close-out:
   API-only; corrected here because this change links the record from that file. Not fixed
   here: the troubleshooting row in both web user guides (`web-user-guide-en.md:689`,
   `web-user-guide-th.md:671`) still says attaching a file to a run is API-only.
-- **Gate:** the owner confirms U0 before U1 starts.
+- **Gate:** confirmed by the owner on 2026-12-01. U1 may start; U2 still needs G4.

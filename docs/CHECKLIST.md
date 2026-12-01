@@ -792,6 +792,6 @@ Docs only. Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 r
 - [x] Gate green: `lint`, `format:check`, `typecheck`, `test`, `scan:bundle`, `build`. No new
       check and no mutation test: the stage adds no code. No e2e run: no route or mutation.
 - [x] Independent review of the diff by a fresh reviewer context.
-- [ ] Owner confirms the U0 gate.
+- [x] Owner confirmed the U0 gate (2026-12-01).
 - [ ] Tick in the Atlas repository later: plan §5 row U0, the plan §9 `4f39635` row, one
       `PROGRESS.md` row and one `CHANGELOG.md` Unreleased entry.
