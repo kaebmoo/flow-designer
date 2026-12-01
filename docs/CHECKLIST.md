@@ -856,6 +856,6 @@ Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U1 and A
   - pass 1: 5 medium and 9 low findings
   - pass 2: one new high (a stale eligibility answer) and 3 low
   - pass 3: clean
-- [ ] Owner confirms the U1 gate.
+- [x] Owner confirmed the U1 gate (2026-12-01).
 - [ ] Tick in the Atlas repository later: plan §5 row U1, one `PROGRESS.md` row and one
       `CHANGELOG.md` Unreleased entry.

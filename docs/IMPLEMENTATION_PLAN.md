@@ -309,7 +309,7 @@ Close-out:
   `web-user-guide-th.md:671`) still says attaching a file to a run is API-only.
 - **Gate:** confirmed by the owner on 2026-12-01. U1 may start; U2 still needs G4.
 
-## Governance proof U1 — approver inbox (2026-12-01) — Completed, awaiting owner gate
+## Governance proof U1 — approver inbox (2026-12-01) — Completed, gate confirmed
 
 Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified against Atlas
 `5cdb931` (on Atlas `main` as `a57ebe0`). Plan and decisions: `APPROVER_INBOX_PLAN.md`.
@@ -327,4 +327,4 @@ Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified aga
   errors (U2, which also needs G4).
 - Still to tick in the Atlas repository: plan §5 row U1, one `PROGRESS.md` row and one
   `CHANGELOG.md` Unreleased entry.
-- **Gate:** the owner confirms U1 before U2 starts.
+- **Gate:** confirmed by the owner on 2026-12-01. U2 still needs Atlas G4.

@@ -1,6 +1,6 @@
 # Approver inbox plan (governance-proof U1)
 
-Status: implemented 2026-12-01 on `feat/u1-approver-inbox`, awaiting the owner's gate. Definition of Done: Atlas
+Status: implemented 2026-12-01 on `feat/u1-approver-inbox`; owner confirmed the gate the same day. Definition of Done: Atlas
 `docs/plans/governance-proof-plan.md` §5 row U1 and ADR 0003, verified against Atlas `5cdb931`
 (on Atlas `main` as `a57ebe0`, #64).
 
