@@ -6,9 +6,10 @@ release still requires deployment/operator inputs recorded in `docs/RELEASE_READ
 U0 check (2026-12-01): verified against Atlas 5cdb931, which landed on Atlas main as a57ebe0 (#64)
 whose `atlas/` tree is identical (only `scripts/check_gate_approvers.py` differs).
 `bun run test:contract` passed 182 with 3 skipped, run with `ATLAS_REPO_PATH` set to a
-frozen worktree of that commit. This covers only the contracts flow-designer already uses. The
-G1 additions (the `approver` role, gate `approvers`, decision receipts, trigger creator fields
-and the N1/D2 401s) are not adopted yet; that is U1 and U2.
+frozen worktree of that commit. That check covered the contracts flow-designer already used.
+U1 then adopted the `approver` role, `eligible=me`, decision receipts, the trigger receipt and
+the admin override (see "Gate approvers and the approver inbox" below). Editing gate
+`approvers` stays with U2.
 
 Date inspected: 2026-10-31
 
@@ -496,6 +497,7 @@ Role → permissions:
 | `operator` | `read`, `jobs.run`, `workflows.run`, `approvals.decide`, `workflows.manage`, `workers.poll`, `resources.manage`, `deliveries.read` (no `admin`, no `audit.read`) |
 | `auditor`  | `read`, `audit.read`, `deliveries.read`                                                                                                                          |
 | `viewer`   | `read`                                                                                                                                                           |
+| `approver` | `read`, `approvals.decide` (Atlas G1, `5cdb931`; adopted in U1)                                                                                                  |
 
 Route → required permission (used to decide which UI actions to show):
 
@@ -515,6 +517,36 @@ Route → required permission (used to decide which UI actions to show):
 | `/api/deliveries` (non-GET)                             | `workflows.run`    |
 | `/api/packs` `POST`                                     | `workflows.manage` |
 | everything else (non-GET)                               | `resources.manage` |
+
+## Gate approvers and the approver inbox (U1, Atlas G1 `5cdb931`)
+
+Adopted 2026-12-01 on `feat/u1-approver-inbox`; contract-tested in
+`tests/contract/approvals-g1.contract.test.ts` against Atlas `5cdb931` (on Atlas `main` as
+`a57ebe0`). Plan: `docs/APPROVER_INBOX_PLAN.md`.
+
+- `GET /api/approvals?state=pending&eligible=me&limit=100` — the inbox. Atlas filters before the
+  limit: restricted gates whose saved eligible set holds the caller, plus legacy gates for any
+  decider; override authority alone does not qualify. Atlas before G1 ignores `eligible` (its
+  handler reads only `limit`, `state`, `run_id`), so the same call lists every pending approval.
+  `listApprovalsFn` accepts only `"me"`; Atlas answers anything else with
+  `400 invalid_eligible_filter`.
+- `POST /api/approvals/{id}/{approve|reject|choose}` with `{"override": true, "reason": ...}` —
+  the admin override, sent only from the explicit **Admin override…** dialog.
+  `decideApprovalFn` requires `override` to be a boolean and the reason to be 1–500 code points
+  after trimming. `atlasDecideApproval` rewrites `403 approval_not_eligible` (kind `forbidden`)
+  and `400 invalid_override_reason` (kind `validation`) into copy plus a stable `code`.
+- Approval rows gain `decided_by`, `decided_by_username`, `decided_via`
+  (`eligible | admin_override | legacy`), always present on G1 and null on pending, cancelled
+  and pre-G1 decisions. The client keys G1 detection on the presence of `decided_via`
+  (`hasDecisionReceipt`). `decided_by` (an account ID) is not shown.
+- Trigger-started runs gain `trigger: {id, created_by, created_by_username}`; shown on run
+  detail as the trigger and its creation-time username. Absent on direct and older runs.
+- `approval_unstaffed` run events (`payload.approval_id`) mark a restricted gate whose eligible
+  set resolved to nobody. Atlas has no event-type filter, so `findUnstaffedApprovalsFn` scans at
+  most 5 pages of 1,000 events server-side and reports `complete: false` beyond that (see
+  `ATLAS_LIMITATIONS.md`).
+- `atlasLogin`, `atlasGetMeResponse` and `isAtlasUser` accept `approver` (it is in
+  `ATLAS_ROLES`), so the Users page also offers the role.
 
 ## Error and auth contract
 

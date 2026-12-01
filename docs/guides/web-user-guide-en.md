@@ -105,16 +105,19 @@ never sees the previous user's data.
 
 The sidebar groups every page under four labels:
 
-| Group            | Pages                                           |
-| ---------------- | ----------------------------------------------- |
-| **Operate**      | Dashboard, Workflows, Runs, Jobs, Triggers      |
-| **Fleet**        | Workers, Workspaces, Conversations              |
-| **Data & Audit** | Artifacts, Webhook Deliveries, Usage, Audit Log |
-| **System**       | Users & Tokens, Settings                        |
+| Group            | Pages                                                 |
+| ---------------- | ----------------------------------------------------- |
+| **Operate**      | Dashboard, Workflows, Approvals, Runs, Jobs, Triggers |
+| **Fleet**        | Workers, Workspaces, Conversations                    |
+| **Data & Audit** | Artifacts, Webhook Deliveries, Usage, Audit Log       |
+| **System**       | Users & Tokens, Settings                              |
 
-There are no badge counters in the sidebar. Every item is visible to every
-signed-in user regardless of role; pages that need a higher role (Users &
-Tokens, for instance) show a forbidden state instead of hiding the link.
+There are no badge counters in the sidebar. A link your role cannot use is
+left out: Approvals appears for admins, operators and approvers; Webhook
+Deliveries for admins, operators and auditors; Usage and Audit Log for admins
+and auditors; Users & Tokens for admins. This is a convenience only — Atlas
+checks your role on every call, and a page opened by URL shows a forbidden
+state rather than data.
 
 ## 4. Dashboard
 
@@ -560,6 +563,34 @@ Opening a run shows, in order:
 - **Run events**: a paginated table (seq, at, event, node, payload) with
   **Load more events** for older history.
 
+### Approvals inbox and gate approvers
+
+**Approvals** lists the human gates waiting for _you_, newest first, and works
+on a phone. Atlas does the filtering (`eligible=me`): a gate whose workflow
+names approvers appears only for those people or roles, and a gate without
+approvers appears for anyone who can decide. Each card shows the gate, its
+reason, the run (open it to review the artifacts), how long it has waited and
+whether a reminder went out. **Approve**, **Reject** and branch choices ask
+for confirmation; the card then moves to **Decided just now** with Atlas's
+receipt, for example `Decided by alice · eligible approver`.
+
+The **approver** role reads what a viewer reads and decides the gates assigned
+to it, plus any gate that names no approvers (as admins and operators can); it
+cannot run jobs or edit workflows. On run detail, a decided gate
+shows the same receipt (`eligible approver`, `admin override`, or
+`pre-assignment rule` for gates without approvers), and a run started by a
+trigger shows the trigger and who created it.
+
+If you are not among a gate's approvers, the page says **Not an eligible
+approver** instead of offering buttons Atlas would refuse (it audits every
+refused attempt). An admin gets **Admin override…**, which asks for the
+decision and a reason of 1–500 characters; Atlas records it as an override and
+keeps the reason in the audit log. When the gate excludes the run's requester,
+that person cannot override it either. A pending gate
+that Atlas could staff with nobody shows **No eligible approver** with the
+same override, or the run can be cancelled. On an Atlas without gate
+approvers, the inbox lists every pending approval and says so.
+
 ## 10. Triggers
 
 **Triggers** is a table (not cards): Trigger (name/type/id), Starts (linked
@@ -648,7 +679,7 @@ CSV** covers the full filtered range.
 
 Admin-only; other roles see a forbidden state. **Create user** takes
 **Username**, **Password**, **Role** (`admin`, `operator`, `viewer`,
-`auditor`), and **Status** (`active`, `disabled`) — there is no separate
+`auditor`, `approver`), and **Status** (`active`, `disabled`) — there is no separate
 "suspend" button, just this status field.
 
 Unlike Atlas's own console, editing or deleting your own account is **never

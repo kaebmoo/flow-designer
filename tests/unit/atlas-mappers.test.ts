@@ -39,8 +39,9 @@ describe("toIdentityView", () => {
 });
 
 describe("atlas type guards", () => {
-  it("accepts the four Atlas roles and rejects anything else", () => {
-    expect(ATLAS_ROLES).toEqual(["admin", "operator", "viewer", "auditor"]);
+  it("accepts the five Atlas roles and rejects anything else", () => {
+    // `approver` arrived with Atlas G1 (ADR 0003); governance-proof U1 adopts it.
+    expect(ATLAS_ROLES).toEqual(["admin", "operator", "viewer", "auditor", "approver"]);
     for (const role of ATLAS_ROLES) expect(isAtlasRole(role)).toBe(true);
     expect(isAtlasRole("superuser")).toBe(false);
     expect(isAtlasRole(undefined)).toBe(false);

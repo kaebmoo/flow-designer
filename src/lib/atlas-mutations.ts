@@ -324,8 +324,14 @@ export function useDeliverRun() {
 /** A decision resumes the run, so the run, its jobs, and the approval list all move. */
 export function useDecideApproval() {
   return useAtlasMutation(
-    (data: { approvalId: string; decision: "approve" | "reject" | "choose"; choice?: string }) =>
-      decideApprovalFn({ data }),
+    (data: {
+      approvalId: string;
+      decision: "approve" | "reject" | "choose";
+      choice?: string;
+      /** Admin override (Atlas G1): only with an explicit `true` and a reason. */
+      override?: true;
+      reason?: string;
+    }) => decideApprovalFn({ data }),
     ["approvals", "runs", "jobs", "metrics"],
   );
 }

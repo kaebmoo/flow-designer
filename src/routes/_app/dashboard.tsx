@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +17,9 @@ import { PageHeader, StatusPill } from "@/components/atlas/page";
 import { AtlasErrorState } from "@/components/atlas/states";
 import { metricsQuery, runsQuery, workersQuery, workflowsQuery } from "@/lib/atlas-queries";
 import { formatDurationMs, toClientAtlasError } from "@/lib/atlas-mappers";
+import { canSeeDestination } from "@/lib/nav-access";
+
+const appRoute = getRouteApi("/_app");
 
 export const Route = createFileRoute("/_app/dashboard")({
   component: DashboardPage,
@@ -173,6 +176,14 @@ function PanelState({
 }
 
 function DashboardPage() {
+  const identity = appRoute.useLoaderData();
+  // The count is instance-wide; a role that can decide gets its inbox, every other role the runs.
+  const approvalsHref = canSeeDestination(
+    "/approvals",
+    identity.status === "authenticated" ? identity.identity.role : undefined,
+  )
+    ? "/approvals"
+    : "/runs";
   const metrics = useQuery(metricsQuery());
   const runs = useQuery(runsQuery({ limit: PREVIEW_RUNS }));
   const workflows = useQuery(workflowsQuery({ limit: PREVIEW_WORKFLOWS }));
@@ -235,7 +246,7 @@ function DashboardPage() {
               <div className="mb-4 flex flex-col gap-3 sm:flex-row">
                 {approvals > 0 ? (
                   <Link
-                    to="/runs"
+                    to={approvalsHref}
                     className="group flex flex-1 items-center gap-3 rounded-lg border border-accent/40 bg-accent/10 px-5 py-4 transition hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <ShieldAlert aria-hidden className="size-5 shrink-0 text-accent" />
@@ -244,7 +255,9 @@ function DashboardPage() {
                         {approvals} approval{approvals === 1 ? "" : "s"} pending
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        Human gates waiting on a decision
+                        {approvalsHref === "/approvals"
+                          ? "Across Atlas; your inbox lists the ones you may decide"
+                          : "Human gates waiting on a decision"}
                       </div>
                     </div>
                     <ArrowRight

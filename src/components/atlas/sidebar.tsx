@@ -15,6 +15,7 @@ import {
   ScrollText,
   Users,
   Settings2,
+  ShieldCheck,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -24,7 +25,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { logoutFn } from "@/lib/auth.functions";
 import type { IdentityView } from "@/lib/atlas-mappers";
-import type { AtlasRole } from "@/lib/atlas-types";
+import { canSeeDestination } from "@/lib/nav-access";
 import {
   Sheet,
   SheetContent,
@@ -40,6 +41,7 @@ const groups = [
     items: [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/workflows", label: "Workflows", icon: Workflow },
+      { to: "/approvals", label: "Approvals", icon: ShieldCheck },
       { to: "/runs", label: "Runs", icon: Activity },
       { to: "/jobs", label: "Jobs", icon: Play },
       { to: "/triggers", label: "Triggers", icon: Zap },
@@ -71,31 +73,6 @@ const groups = [
   },
 ] as const;
 
-/**
- * Destinations that not every role can read, and who can.
- *
- * Transcribed from the role/permission matrix in `docs/BACKEND_INTEGRATION.md` (re-verified at
- * Atlas `82207f7`): `/audit` and `/usage` need `audit.read`, `/deliveries` needs
- * `deliveries.read`, and `/users` needs `admin`. Every other destination is a plain `read`,
- * which all four roles hold, so it is absent here.
- *
- * This is **UX only** — the "hide/disable" carve-out, not a second authorization system. Three
- * things make hiding safe rather than a security claim: Atlas re-checks the real role on every
- * call, `_app`'s loader re-verifies the identity on every navigation so this role is current
- * rather than a cookie cache, and each of these pages still renders its own explicit forbidden
- * state when reached directly by URL. The worst case of a role changing underneath us is a link
- * missing for one navigation — never a page that becomes reachable.
- *
- * Why hide instead of disable: an external tenant is a first-class audience here, and a rail of
- * fourteen icons that mostly answer 403 advertises an internal control plane they cannot enter.
- */
-const RESTRICTED_DESTINATIONS: Record<string, readonly AtlasRole[]> = {
-  "/deliveries": ["admin", "operator", "auditor"],
-  "/usage": ["admin", "auditor"],
-  "/audit": ["admin", "auditor"],
-  "/users": ["admin"],
-};
-
 /** Local view preference only — never identity or domain state. */
 const NAV_COLLAPSED_KEY = "flow-designer:nav-collapsed";
 
@@ -110,10 +87,7 @@ function useVisibleGroups(identity?: IdentityView) {
   return groups
     .map((group) => ({
       label: group.label,
-      items: group.items.filter(({ to }) => {
-        const allowed = RESTRICTED_DESTINATIONS[to];
-        return allowed === undefined || (role !== undefined && allowed.includes(role));
-      }),
+      items: group.items.filter(({ to }) => canSeeDestination(to, role)),
     }))
     .filter((group) => group.items.length > 0);
 }

@@ -14,6 +14,7 @@ import {
   getArtifactPreviewFn,
   getEditableWorkflowFn,
   listApprovalsFn,
+  findUnstaffedApprovalsFn,
   listArtifactsFn,
   listDeliveriesFn,
   listRunArtifactsFn,
@@ -206,10 +207,44 @@ export function triggersQuery(params: { limit: number; workflowDefinitionId?: st
   });
 }
 
-export function approvalsQuery(params: { limit: number; state?: string; runId?: string }) {
+export function approvalsQuery(params: {
+  limit: number;
+  state?: string;
+  runId?: string;
+  eligible?: "me";
+}) {
   return queryOptions({
     queryKey: queryKeys.approvalList(params),
     queryFn: async ({ signal }) => unwrap(await listApprovalsFn({ data: params, signal })),
+    ...shared,
+  });
+}
+
+/**
+ * Which of a run's pending gates Atlas says the caller may decide (`eligible=me`). The key
+ * carries the pending IDs this answer is for (see `queryKeys.eligibleApprovals`), and there is no
+ * placeholder data, so the answer for a new set of gates is unknown until Atlas gives it.
+ */
+export function eligibleApprovalsQuery(runId: string, pendingIds: readonly string[]) {
+  return queryOptions({
+    queryKey: queryKeys.eligibleApprovals(runId, pendingIds),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await listApprovalsFn({
+          data: { limit: 100, state: "pending", runId, eligible: "me" },
+          signal,
+        }),
+      ),
+    ...shared,
+  });
+}
+
+/** Which approvals on a run Atlas recorded as unstaffed (`approval_unstaffed`, Atlas G1). */
+export function unstaffedApprovalsQuery(runId: string) {
+  return queryOptions({
+    queryKey: queryKeys.unstaffedApprovals(runId),
+    queryFn: async ({ signal }) =>
+      unwrap(await findUnstaffedApprovalsFn({ data: { runId }, signal })),
     ...shared,
   });
 }

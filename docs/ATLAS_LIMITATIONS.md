@@ -492,6 +492,23 @@ Backend follow-up:
 - Add explicit `PUT` routes, or distinguish created-vs-updated in the response.
 - Reject or explicitly confirm a cascading worker delete.
 
+### P2 — An unstaffed gate is visible only as a run event
+
+Atlas G1 marks a restricted gate whose eligible set resolved to nobody with one
+`approval_unstaffed` run event (and an audit row and optional webhook). The approval row itself
+carries nothing that says so — its eligibility snapshot is private — and
+`GET /api/workflow-runs/{id}/events` has no event-type filter.
+
+Frontend mitigation:
+
+- `findUnstaffedApprovalsFn` scans the run's history server-side, at most 5 pages of 1,000
+  events, only while a G1 gate is pending on a parked run, and the run page says when the
+  history was longer than the scan.
+
+Backend follow-up:
+
+- An event-type filter on run events, or a public `unstaffed` flag on pending approvals.
+
 ### P2 — A human gate has no approver and no deadline
 
 Confirmed: `humanGateNode` in `docs/specs/workflow-definition.schema.json` is

@@ -55,3 +55,18 @@ export function parseDateBoundary(value: unknown, field: string): string | undef
   if (!Number.isNaN(Date.parse(trimmed))) return trimmed;
   throw new Error(`${field} must be an ISO-8601 date or timestamp.`);
 }
+
+/**
+ * "12 min" / "3 h" / "2 d" since an Atlas ISO timestamp, for "how long has this waited".
+ * Returns "—" for an unparseable value and "now" under a minute (including small clock skew).
+ */
+export function describeAge(iso: string, now: Date = new Date()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return "—";
+  const minutes = Math.floor((now.getTime() - then) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.floor(hours / 24)} d`;
+}

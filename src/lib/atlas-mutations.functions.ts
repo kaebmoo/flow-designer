@@ -32,6 +32,7 @@ import {
   atlasCreateWorkflow,
   atlasCreateWorkflowTrigger,
   atlasDecideApproval,
+  atlasFindUnstaffedApprovals,
   atlasDeleteUser,
   atlasDeleteWorkflow,
   atlasDeleteWorkflowTrigger,
@@ -73,6 +74,7 @@ import {
   type AtlasRunAction,
 } from "./atlas-api.server";
 import { clampAtlasLimit, MAX_DRAFT_PROMPT_LENGTH } from "./atlas-limits";
+import { parseEligibleFilter, parseOverrideInput } from "./approval-override";
 import {
   toApiTokenView,
   toApprovalView,
@@ -497,17 +499,22 @@ export const listTriggersFn = createServerFn({ method: "GET" })
       ),
   );
 
-/** `GET /api/approvals?limit=&state=&run_id=` — the untruncated list a run detail cannot give. */
+/**
+ * `GET /api/approvals?limit=&state=&run_id=&eligible=` — the untruncated list a run detail cannot
+ * give, and the approver inbox (`eligible: "me"`, the only value Atlas G1 defines).
+ */
 export const listApprovalsFn = createServerFn({ method: "GET" })
   .validator((data: unknown) => {
     const state = field(data, "state");
     if (state !== undefined && state !== null && typeof state !== "string") {
       throw new Error("state must be a string.");
     }
+    const eligible = parseEligibleFilter(field(data, "eligible"));
     return {
       limit: requiredLimit(data),
       state: (state as string | undefined) || undefined,
       runId: optionalId(data, "runId"),
+      eligible,
     };
   })
   .handler(
@@ -624,6 +631,19 @@ export const listRunEventsFn = createServerFn({ method: "GET" })
             { signal: currentRequestSignal() },
           ),
         ),
+      ),
+  );
+
+/**
+ * Approval IDs Atlas recorded as unstaffed on one run (`approval_unstaffed`, Atlas G1), from a
+ * bounded server-side scan of the run's event history — one RPC instead of a page per request.
+ */
+export const findUnstaffedApprovalsFn = createServerFn({ method: "GET" })
+  .validator((data: unknown) => ({ runId: requiredId(data, "runId") }))
+  .handler(
+    async ({ data }): Promise<AtlasResult<{ approvalIds: string[]; complete: boolean }>> =>
+      mutate((token) =>
+        atlasFindUnstaffedApprovals(token, data.runId, { signal: currentRequestSignal() }),
       ),
   );
 
@@ -923,8 +943,10 @@ export const decideApprovalFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => {
     const decision = field(data, "decision");
     const approvalId = requiredId(data, "approvalId");
+    // An admin override is opt-in by an explicit `true` only (ADR 0003), then needs a reason.
+    const override = parseOverrideInput(field(data, "override"), field(data, "reason"));
     if (decision === "approve" || decision === "reject") {
-      return { approvalId, decision: { kind: decision } as const };
+      return { approvalId, decision: { kind: decision } as const, override };
     }
     if (decision === "choose") {
       const choice = field(data, "choice");
@@ -932,14 +954,16 @@ export const decideApprovalFn = createServerFn({ method: "POST" })
         throw new Error("choice is required.");
       }
       if (choice.length > MAX_ID_LENGTH) throw new Error("choice is too long.");
-      return { approvalId, decision: { kind: "choose", choice } as const };
+      return { approvalId, decision: { kind: "choose", choice } as const, override };
     }
     throw new Error("decision must be approve, reject, or choose.");
   })
   .handler(
     async ({ data }): Promise<AtlasResult<{ approval: ApprovalView; run: RunView }>> =>
       mutate(async (token) => {
-        const result = await atlasDecideApproval(token, data.approvalId, data.decision);
+        const result = await atlasDecideApproval(token, data.approvalId, data.decision, {
+          override: data.override,
+        });
         return { approval: toApprovalView(result.approval), run: toRunView(result.run) };
       }),
   );

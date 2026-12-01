@@ -52,8 +52,17 @@ export const queryKeys = {
   runArtifacts: (runId: string) => ["atlas", "runs", "artifacts", runId] as const,
 
   approvals: () => ["atlas", "approvals"] as const,
-  approvalList: (params: { limit: number; state?: string; runId?: string }) =>
+  approvalList: (params: { limit: number; state?: string; runId?: string; eligible?: "me" }) =>
     ["atlas", "approvals", "list", params] as const,
+  /**
+   * `eligible=me` for one run's pending gates, keyed by the pending approval IDs it is meant to
+   * answer for, so a gate that appears later always gets a fresh answer instead of being judged
+   * by a list fetched before it existed.
+   */
+  eligibleApprovals: (runId: string, pendingIds: readonly string[]) =>
+    ["atlas", "approvals", "eligible", runId, pendingIds] as const,
+  /** Under `approvals` so every decision (which invalidates `["atlas", "approvals"]`) rescans. */
+  unstaffedApprovals: (runId: string) => ["atlas", "approvals", "unstaffed", runId] as const,
 
   /** `GET /api/artifacts` — the global windowed listing; every Atlas filter is in the key. */
   artifacts: () => ["atlas", "artifacts"] as const,

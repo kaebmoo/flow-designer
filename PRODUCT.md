@@ -12,7 +12,9 @@ Two audiences share the same web UI:
 
 - **Internal operators** (primary, day-to-day): the team running an Atlas
   Control Plane deployment. Atlas roles are exactly `admin`, `operator`,
-  `viewer`, `auditor`. They manage the worker fleet, run and supervise jobs and
+  `viewer`, `auditor` and, since Atlas G1, `approver` (reads like a viewer and
+  decides the gates assigned to it plus any gate that names no approvers; it
+  cannot run jobs or edit workflows). They manage the worker fleet, run and supervise jobs and
   workflow runs, approve/pause/resume/cancel/replay execution, edit workflow
   definitions on a canvas, and monitor artifacts, deliveries, triggers, usage,
   and audit.
@@ -71,9 +73,9 @@ it does not.
 - Flow Designer is the product GUI for Atlas. The earlier `atlas-control-web` console was
   retired on 2026-11-30; what it offered and where each capability went is recorded in
   `docs/ATLAS_CONTROL_WEB_RETIREMENT.md`.
-- Surfaces present: auth/login, dashboard, fleet, workspaces, jobs,
-  conversations, workflows (index + canvas editor `_app/workflows.$id`), runs
-  (index + detail), triggers, deliveries, artifacts, usage, audit, settings,
+- Surfaces present: auth/login, dashboard, approvals inbox (`/approvals`), fleet,
+  workspaces, jobs, conversations, workflows (index + canvas editor
+  `_app/workflows.$id`), runs (index + detail), triggers, deliveries, artifacts, usage, audit, settings,
   users; plus CSV export routes (usage, audit) and streaming/content proxy
   routes.
 - Deliberately **out of scope in the UI today** (API-only in Atlas): ad-hoc job

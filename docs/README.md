@@ -52,6 +52,7 @@ Everything below this section is engineering documentation.
 - [Claude Code prompt pack for the workflow interface work](WORKFLOW_TEST_INTEGRATION_CONTRACT_CLAUDE_PROMPTS.md)
 - [Test plan for the workflow interface work](WORKFLOW_TEST_INTEGRATION_CONTRACT_TEST_PLAN.md)
 - [Atlas limitations and backend backlog](ATLAS_LIMITATIONS.md)
+- [Approver inbox plan (governance-proof U1)](APPROVER_INBOX_PLAN.md) — the `/approvals` route, gate-approver receipts and the admin override
 - [atlas-control-web retirement and parity record](ATLAS_CONTROL_WEB_RETIREMENT.md) — the retired console, capability by capability, against this UI
 - [ADR-0001: Atlas is the source of truth](adr/0001-atlas-is-source-of-truth.md)
 

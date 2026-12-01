@@ -108,16 +108,19 @@ affected panel before acting on it."
 
 sidebar จัดกลุ่มทุกหน้าไว้ 4 กลุ่ม:
 
-| กลุ่ม            | หน้า                                            |
-| ---------------- | ----------------------------------------------- |
-| **Operate**      | Dashboard, Workflows, Runs, Jobs, Triggers      |
-| **Fleet**        | Workers, Workspaces, Conversations              |
-| **Data & Audit** | Artifacts, Webhook Deliveries, Usage, Audit Log |
-| **System**       | Users & Tokens, Settings                        |
+| กลุ่ม            | หน้า                                                  |
+| ---------------- | ----------------------------------------------------- |
+| **Operate**      | Dashboard, Workflows, Approvals, Runs, Jobs, Triggers |
+| **Fleet**        | Workers, Workspaces, Conversations                    |
+| **Data & Audit** | Artifacts, Webhook Deliveries, Usage, Audit Log       |
+| **System**       | Users & Tokens, Settings                              |
 
-sidebar ไม่มี badge นับจำนวนใด ๆ ทุกเมนูแสดงให้ผู้ใช้ที่ sign in แล้วเห็นเสมอ
-ไม่ว่าจะมี role อะไร — หน้าที่ต้องการ role สูงกว่า (เช่น Users & Tokens) จะ
-แสดงสถานะ forbidden แทนที่จะซ่อนลิงก์ไปเลย
+sidebar ไม่มี badge นับจำนวนใด ๆ เมนูที่ role ของคุณใช้ไม่ได้จะไม่แสดง:
+Approvals แสดงให้ admin, operator และ approver; Webhook Deliveries แสดงให้
+admin, operator และ auditor; Usage และ Audit Log แสดงให้ admin และ auditor;
+Users & Tokens แสดงให้ admin เท่านั้น การซ่อนนี้เป็นเพียงความสะดวก — Atlas
+ตรวจ role ทุกครั้งที่เรียก และหน้าที่เปิดด้วย URL ตรง ๆ จะแสดงสถานะ forbidden
+แทนข้อมูล
 
 ## 4. Dashboard
 
@@ -546,6 +549,31 @@ duration, state กรองด้วย chip สถานะ (`all`, `running`,
 - **Run events**: ตารางแบ่งหน้า (seq, at, event, node, payload) พร้อมปุ่ม
   **Load more events** สำหรับประวัติที่เก่ากว่า
 
+### กล่อง Approvals และผู้อนุมัติของ gate
+
+หน้า **Approvals** แสดง human gate ที่รอ _คุณ_ ตัดสินใจ เรียงจากใหม่ไปเก่า และใช้
+บนโทรศัพท์ได้ Atlas เป็นผู้กรอง (`eligible=me`): gate ที่ workflow ระบุผู้อนุมัติไว้
+จะแสดงเฉพาะคนหรือ role นั้น ส่วน gate ที่ไม่ได้ระบุจะแสดงให้ทุกคนที่ตัดสินใจได้
+แต่ละการ์ดแสดง gate เหตุผล run (เปิดเพื่อดู artifact ที่ต้องตรวจ) ระยะเวลาที่รอ
+และว่ามีการส่ง reminder แล้วหรือไม่ ปุ่ม **Approve**, **Reject** และปุ่มเลือก branch
+จะถามยืนยันก่อน จากนั้นการ์ดจะย้ายไปที่ **Decided just now** พร้อมหลักฐานที่
+Atlas บันทึก เช่น `Decided by alice · eligible approver`
+
+role **approver** อ่านได้เท่ากับ viewer และตัดสินใจ gate ที่มอบหมายให้ รวมถึง gate
+ที่ไม่ได้ระบุผู้อนุมัติ (เหมือน admin และ operator) แต่สั่ง job หรือแก้ workflow ไม่ได้ ในหน้ารายละเอียด run gate ที่ตัดสินแล้วจะแสดงหลักฐาน
+เดียวกัน (`eligible approver`, `admin override` หรือ `pre-assignment rule`
+สำหรับ gate ที่ไม่ได้ระบุผู้อนุมัติ) และ run ที่เริ่มจาก trigger จะแสดง trigger
+และผู้สร้าง trigger นั้น
+
+ถ้าคุณไม่ได้อยู่ในรายชื่อผู้อนุมัติของ gate หน้าจอจะแสดง **Not an eligible
+approver** แทนปุ่มที่ Atlas จะปฏิเสธ (Atlas บันทึกทุกครั้งที่ถูกปฏิเสธลง audit)
+สำหรับ admin จะมีปุ่ม **Admin override…** ให้เลือกการตัดสินใจและกรอกเหตุผลยาว
+1–500 ตัวอักษร Atlas บันทึกว่าเป็น override และเก็บเหตุผลไว้ใน audit log ถ้า gate
+ตั้งค่าให้กันผู้เริ่ม run ไว้ ผู้นั้นก็ override ไม่ได้เช่นกัน gate ที่
+Atlas หาผู้อนุมัติไม่ได้เลยจะแสดง **No eligible approver** พร้อม override แบบเดียวกัน
+หรือจะยกเลิก run ก็ได้ ถ้า Atlas ยังไม่มีระบบผู้อนุมัติของ gate กล่องนี้จะแสดง
+approval ที่รออยู่ทั้งหมดและบอกไว้ชัดเจน
+
 ## 10. Triggers
 
 **Triggers** แสดงเป็นตาราง (ไม่ใช่การ์ด): Trigger (name/type/id), Starts
@@ -632,7 +660,7 @@ worker/approval) และ **แถวกดไม่ได้** — ทั้�
 
 หน้านี้เฉพาะ admin เท่านั้น role อื่นจะเห็นสถานะ forbidden **Create user**
 กรอก **Username**, **Password**, **Role** (`admin`, `operator`, `viewer`,
-`auditor`) และ **Status** (`active`, `disabled`) — ไม่มีปุ่ม "suspend" แยก
+`auditor`, `approver`) และ **Status** (`active`, `disabled`) — ไม่มีปุ่ม "suspend" แยก
 ต่างหาก มีแค่ฟิลด์ status นี้
 
 ต่างจาก Atlas console เดิม การแก้ไขหรือลบบัญชีตัวเองที่นี่ **ไม่ถูกบล็อกแบบ

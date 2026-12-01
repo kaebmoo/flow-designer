@@ -20,6 +20,7 @@ import { MAX_RETRY_AFTER_SECONDS } from "./atlas-retry";
 import type {
   AtlasApiToken,
   AtlasApproval,
+  AtlasDecisionMethod,
   AtlasArtifact,
   AtlasArtifactListing,
   AtlasArtifactListRow,
@@ -92,6 +93,7 @@ const ROLE_LABELS: Record<AtlasRole, string> = {
   operator: "Operator",
   viewer: "Viewer",
   auditor: "Auditor",
+  approver: "Approver",
 };
 
 export function roleLabel(role: AtlasRole): string {
@@ -567,6 +569,25 @@ export interface RunView {
    */
   replyCallbackUrl: string | null;
   recovery: RunRecoveryView | null;
+  /** The trigger that started this run and its creator (Atlas G1); null on direct and older runs. */
+  trigger: RunTriggerView | null;
+}
+
+export interface RunTriggerView {
+  id: string;
+  /** Creation-time username; null when an ID-less identity (local, legacy token) or a pre-G1 Atlas created the trigger. */
+  createdByUsername: string | null;
+}
+
+function readRunTrigger(value: unknown): RunTriggerView | null {
+  if (value === null || typeof value !== "object") return null;
+  const trigger = value as Record<string, unknown>;
+  if (typeof trigger.id !== "string" || trigger.id === "") return null;
+  return {
+    id: trigger.id,
+    createdByUsername:
+      typeof trigger.created_by_username === "string" ? trigger.created_by_username : null,
+  };
 }
 
 function readRecoveryCounters(counters: Record<string, unknown>): RunRecoveryView | null {
@@ -627,6 +648,7 @@ export function toRunView(run: AtlasWorkflowRun): RunView {
     currentNodes: run.current_nodes ?? [],
     replyCallbackUrl: readReplyCallbackUrl(run.input ?? {}),
     recovery: readRecoveryCounters(run.counters ?? {}),
+    trigger: readRunTrigger(run.trigger),
   };
 }
 
@@ -679,6 +701,7 @@ export function toRuntimeEdgeView(edge: AtlasRuntimeEdge): RuntimeEdgeView {
 
 export interface ApprovalView {
   id: string;
+  runId: string;
   nodeKey: string;
   label: string;
   reason: string;
@@ -686,6 +709,8 @@ export interface ApprovalView {
   choices: Array<{ id: string; label: string }>;
   selectedChoice: string | null;
   createdAt: string;
+  /** Atlas's raw ISO timestamp, for computing an age; `createdAt` is the display form. */
+  createdAtIso: string;
   decidedAt: string;
   /**
    * How many overdue reminders Atlas has already sent for this approval.
@@ -694,11 +719,59 @@ export interface ApprovalView {
    * "has anyone been told?" unable to answer. 0 means nobody has been nudged yet.
    */
   overdueLevel: number;
+  /**
+   * Atlas G1's decision receipt, or null when Atlas predates G1 (the keys are missing). A G1
+   * Atlas always sends the keys, so `receipt` is non-null there even while `method` is null.
+   */
+  receipt: ApprovalReceiptView | null;
+}
+
+export interface ApprovalReceiptView {
+  /**
+   * The deciding account's ID. Shown next to the username because usernames can be recycled
+   * (ADR 0003): the ID is what tells two receipts for "alice" apart.
+   */
+  id: string | null;
+  /** Decision-time username; null for an ID-less decider, a pending/cancelled row, or a pre-G1 decision. */
+  username: string | null;
+  method: AtlasDecisionMethod | null;
+}
+
+const DECISION_METHODS: readonly AtlasDecisionMethod[] = ["eligible", "admin_override", "legacy"];
+
+/** Whether this approval row came from an Atlas with G1 gate approvers. */
+export function hasDecisionReceipt(approval: AtlasApproval): boolean {
+  return Object.prototype.hasOwnProperty.call(approval, "decided_via");
+}
+
+function readReceipt(approval: AtlasApproval): ApprovalReceiptView | null {
+  if (!hasDecisionReceipt(approval)) return null;
+  const method = approval.decided_via;
+  return {
+    id: typeof approval.decided_by === "string" ? approval.decided_by : null,
+    username:
+      typeof approval.decided_by_username === "string" ? approval.decided_by_username : null,
+    method: method && DECISION_METHODS.includes(method) ? method : null,
+  };
+}
+
+const METHOD_LABELS: Record<AtlasDecisionMethod, string> = {
+  eligible: "eligible approver",
+  admin_override: "admin override",
+  legacy: "pre-assignment rule",
+};
+
+/** "alice · eligible approver" — the receipt as one line, or null when Atlas recorded none. */
+export function describeReceipt(receipt: ApprovalReceiptView | null): string | null {
+  if (!receipt || !receipt.method) return null;
+  const who = receipt.username ?? "an identity without an account (local or legacy token)";
+  return `${who} · ${METHOD_LABELS[receipt.method]}`;
 }
 
 export function toApprovalView(approval: AtlasApproval): ApprovalView {
   return {
     id: approval.id,
+    runId: approval.run_id,
     nodeKey: approval.node_key,
     label: approval.label,
     reason: approval.reason,
@@ -708,8 +781,10 @@ export function toApprovalView(approval: AtlasApproval): ApprovalView {
       .map((choice) => ({ id: choice.id!, label: choice.label ?? choice.id! })),
     selectedChoice: approval.selected_choice,
     createdAt: formatAtlasTimestamp(approval.created_at),
+    createdAtIso: approval.created_at,
     decidedAt: formatAtlasTimestamp(approval.decided_at),
     overdueLevel: Number(approval.overdue_level) || 0,
+    receipt: readReceipt(approval),
   };
 }
 

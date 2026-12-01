@@ -67,6 +67,7 @@ import {
   type AtlasPackImportResponse,
 } from "./atlas-types";
 import { clampAtlasLimit } from "./atlas-limits";
+import { scanUnstaffedApprovals, UNSTAFFED_SCAN_PAGE_SIZE } from "./unstaffed-scan";
 import { MAX_RETRY_AFTER_SECONDS } from "./atlas-retry";
 import { getServerEnv } from "./env.server";
 
@@ -825,14 +826,18 @@ export async function atlasGetJob(
 // ---------------------------------------------------------------------------
 
 /**
- * `GET /api/approvals?limit=&state=&run_id=` — newest-first.
+ * `GET /api/approvals?limit=&state=&run_id=&eligible=` — newest-first.
  *
  * Needed as its own call because `GET /api/workflow-runs/{id}` truncates its embedded
  * `approvals` at Atlas's default 100 with no truncation signal (`atlas/app.py:671`).
+ *
+ * `eligible: "me"` (Atlas G1) keeps only the gates the caller may decide as a saved member, plus
+ * legacy gates for any decider; it filters before the limit. An Atlas before G1 ignores the key
+ * (its handler reads only `limit`, `state` and `run_id`), so the same call lists every match there.
  */
 export async function atlasListApprovals(
   token: string,
-  params: { limit?: number; state?: string; runId?: string } = {},
+  params: { limit?: number; state?: string; runId?: string; eligible?: "me" } = {},
   options: AtlasCallOptions = {},
 ): Promise<AtlasApproval[]> {
   const payload = await atlasRequest({
@@ -843,6 +848,7 @@ export async function atlasListApprovals(
       limit: clampAtlasLimit(params.limit),
       state: params.state || undefined,
       run_id: params.runId || undefined,
+      eligible: params.eligible,
     },
     ...options,
   });
@@ -1451,24 +1457,76 @@ export async function atlasDeliverRun(
  * "approval requires a branch choice" when it does (`atlas/workflows.py:628-629`), and
  * `choose` with "approval does not declare branch choices" when it does not
  * (`atlas/workflows.py:657-658`). The caller picks the right one from the approval row.
+ *
+ * `override` (Atlas G1, ADR 0003) sends `{"override": true, "reason": ...}` for an admin outside a
+ * gate's eligible set. It is only ever sent when the operator asked for it explicitly; Atlas
+ * ignores it from an eligible or legacy decider and refuses it from everyone else.
  */
 export async function atlasDecideApproval(
   token: string,
   approvalId: string,
   decision: { kind: "approve" } | { kind: "reject" } | { kind: "choose"; choice: string },
-  options: AtlasCallOptions = {},
+  options: AtlasCallOptions & { override?: { reason: string } } = {},
 ): Promise<AtlasApprovalDecision> {
-  const payload = await atlasRequest({
-    method: "POST",
-    path: `/api/approvals/${encodeURIComponent(approvalId)}/${decision.kind}`,
-    token,
-    body: decision.kind === "choose" ? { choice: decision.choice } : {},
-    ...options,
-  });
+  const { override, ...callOptions } = options;
+  const body: Record<string, unknown> =
+    decision.kind === "choose" ? { choice: decision.choice } : {};
+  if (override) Object.assign(body, { override: true, reason: override.reason });
+  let payload: unknown;
+  try {
+    payload = await atlasRequest({
+      method: "POST",
+      path: `/api/approvals/${encodeURIComponent(approvalId)}/${decision.kind}`,
+      token,
+      body,
+      ...callOptions,
+    });
+  } catch (error) {
+    throw describeApprovalRefusal(error);
+  }
 
   return expectShape<AtlasApprovalDecision>(
     payload,
     (value) => isAtlasRowEnvelope(value, "approval") && isAtlasRowEnvelope(value, "run"),
+  );
+}
+
+/**
+ * Atlas G1's two eligibility refusals, rewritten into copy and a stable `code` the decision UI
+ * branches on (the override offer, the reason field). Everything else passes through untouched.
+ */
+function describeApprovalRefusal(error: unknown): unknown {
+  if (!isAtlasError(error)) return error;
+  const code = error.body?.error;
+  if (code === "approval_not_eligible") {
+    return new AtlasError(
+      "forbidden",
+      "You are not an eligible approver for this gate. Atlas assigns gates to named people or roles; an admin outside that set can decide only as an explicit, reasoned override — unless the gate excludes the run's requester and you started the run.",
+      { status: error.status, fromAtlas: true, body: error.body, code },
+    );
+  }
+  if (code === "invalid_override_reason") {
+    return new AtlasError(
+      "validation",
+      "Atlas needs a reason for an admin override: 1 to 500 characters after trimming spaces.",
+      { status: error.status, fromAtlas: true, body: error.body, code },
+    );
+  }
+  return error;
+}
+
+/**
+ * Approval IDs that Atlas recorded as unstaffed on this run (`approval_unstaffed` run events,
+ * Atlas G1): restricted gates whose eligible set resolved to nobody. Bounded; see
+ * `scanUnstaffedApprovals`.
+ */
+export async function atlasFindUnstaffedApprovals(
+  token: string,
+  runId: string,
+  options: AtlasCallOptions = {},
+): Promise<{ approvalIds: string[]; complete: boolean }> {
+  return scanUnstaffedApprovals((after) =>
+    atlasListRunEvents(token, runId, { limit: UNSTAFFED_SCAN_PAGE_SIZE, after }, options),
   );
 }
 
@@ -2012,7 +2070,7 @@ export async function atlasListUsers(
 /**
  * `POST /api/users` — 201, admin only.
  *
- * Atlas validates role against exactly {admin, operator, viewer, auditor} and status against
+ * Atlas validates role against exactly {admin, operator, viewer, auditor, approver} and status against
  * {active, disabled}; a duplicate username is a 400, not a 409 (`atlas/db.py:875-894`).
  */
 export async function atlasCreateUser(

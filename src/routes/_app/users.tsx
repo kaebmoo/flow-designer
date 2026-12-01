@@ -56,6 +56,8 @@ const ROLE_HINTS: Record<AtlasRole, string> = {
   operator: "Run and supervise jobs, workflows, and approvals.",
   viewer: "Read-only access to runs, workflows, and resources.",
   auditor: "Read-only access to audit and usage records.",
+  approver:
+    "Reads everything a viewer can, and decides the gates assigned to it plus any gate that names no approvers.",
 };
 
 /** Amber advisory note (icon + text, never colour alone) for warnings that Atlas still enforces. */

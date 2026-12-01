@@ -795,3 +795,67 @@ Docs only. Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 r
 - [x] Owner confirmed the U0 gate (2026-12-01).
 - [ ] Tick in the Atlas repository later: plan §5 row U0, the plan §9 `4f39635` row, one
       `PROGRESS.md` row and one `CHANGELOG.md` Unreleased entry.
+
+## Governance proof U1 — approver inbox (2026-12-01)
+
+Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U1 and ADR 0003.
+
+- [x] `approver` is in `ATLAS_ROLES` and the role labels, so login and `/api/me` accept it.
+- [x] `/approvals` lists pending approvals across runs, newest first, usable at 380 px. Each
+      card shows the gate label and reason, run, age and reminder level, and links to the run
+      under review.
+- [x] The inbox approves, rejects and chooses with confirmation, and its loading, empty, error
+      and forbidden states are explicit.
+- [x] Reuses `listApprovalsFn` and `decideApprovalFn`; no generic Atlas proxy.
+- [x] With G1 the inbox lists `eligible=me`. Before G1 it lists all pending approvals, because
+      Atlas ignores the key, and the page says so.
+- [x] `decided_by`, `decided_by_username` and `decided_via` are shown on decisions, in the
+      inbox and on run detail. The ID is shown as "account …" because usernames can be recycled.
+- [x] Run detail shows the trigger and its creator on trigger-started runs.
+- [x] Run detail shows "No eligible approver" on pending unstaffed gates, read from
+      `approval_unstaffed` events with a bounded scan.
+- [x] The admin override is flow-designer-only, sends explicit `override: true` and needs a
+      mandatory reason. It is offered up front where Atlas's `eligible=me` excludes the gate, so
+      reaching it does not cost an audited refusal.
+- [x] `403 approval_not_eligible` and `400 invalid_override_reason` render as distinct states.
+- [x] An `approver` (read + approvals.decide) gets usable navigation: the inbox is shown and
+      the pages it cannot read are hidden.
+- [x] Tests:
+  - [x] Unit: `tests/unit/approver-inbox.test.ts`.
+  - [x] Contract: `tests/contract/approvals-g1.contract.test.ts` (6 cases against
+        `5cdb931`).
+  - [x] E2E at 380 px in `tests/e2e/approvals-inbox.spec.ts`:
+    - an approver decides from the inbox
+    - an out-of-set admin overrides on run detail
+    - a gate reached while the run page is open gets a fresh eligibility answer
+- [x] Mutation tests (each turned its test red, then was restored):
+  - drop the `eligible` query key
+  - skip the refusal rewrite
+  - never send `override`
+  - treat every row as having a receipt
+  - offer the inbox to every role
+  - count UTF-16 units instead of code points
+  - accept any truthy `override` flag
+  - stop the scan cursor from advancing
+  - ignore `eligible=me` on run detail
+  - offer the override only after a refusal
+  - key the eligibility answer without the pending gate IDs
+- [x] Docs:
+  - `APPROVER_INBOX_PLAN.md`
+  - `BACKEND_INTEGRATION.md` (G1 section and the approver row in the role matrix)
+  - `ATLAS_LIMITATIONS.md` (unstaffed signal)
+  - `PRODUCT.md`
+  - the EN/TH web user guides (navigation and the inbox)
+- [x] Full gate green:
+  - `lint` (0 errors; 12 existing warnings)
+  - `format:check`, `typecheck`, `scan:bundle`, `build`
+  - `test` (684)
+  - `test:contract` (188, 3 skipped)
+  - `test:e2e` (162)
+- [x] Independent review, three passes:
+  - pass 1: 5 medium and 9 low findings
+  - pass 2: one new high (a stale eligibility answer) and 3 low
+  - pass 3: clean
+- [ ] Owner confirms the U1 gate.
+- [ ] Tick in the Atlas repository later: plan §5 row U1, one `PROGRESS.md` row and one
+      `CHANGELOG.md` Unreleased entry.

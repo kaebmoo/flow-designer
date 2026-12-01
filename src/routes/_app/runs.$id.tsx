@@ -7,17 +7,10 @@ import { ArtifactContentActions, ArtifactDownloadError } from "@/components/atla
 import { DataTable, PageHeader, StatusPill } from "@/components/atlas/page";
 import { RunCanvas } from "@/components/atlas/run-canvas";
 import { RunLiveSection } from "@/components/atlas/run-live";
+import { ApprovalActions } from "@/components/atlas/approval-actions";
+import { BUTTON_BASE, BUTTON_TONES, errorTone } from "@/components/atlas/run-action-styles";
+import { ActionButton, ConfirmAction, InlineError } from "@/components/atlas/run-actions";
 import { AtlasErrorState, LoadingState, NotFoundState } from "@/components/atlas/states";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useArtifactDownloads } from "@/hooks/use-artifact-downloads";
 import {
   ARTIFACT_PREVIEW_MAX_CHARS,
@@ -26,18 +19,19 @@ import {
   runDeclaredOutputs,
   toClientAtlasError,
   type ApprovalView,
-  type ClientAtlasError,
   type RunDetailView,
   type RunView,
 } from "@/lib/atlas-mappers";
 import { WORKFLOW_INTERFACE_SCHEMA_VERSION } from "@/lib/atlas-types";
+import { useDeliverRun, useRetryDelivery, useRunAction } from "@/lib/atlas-mutations";
 import {
-  useDecideApproval,
-  useDeliverRun,
-  useRetryDelivery,
-  useRunAction,
-} from "@/lib/atlas-mutations";
-import { deliveriesQuery, runArtifactsQuery, runEventsQuery, runQuery } from "@/lib/atlas-queries";
+  deliveriesQuery,
+  eligibleApprovalsQuery,
+  runArtifactsQuery,
+  runEventsQuery,
+  runQuery,
+  unstaffedApprovalsQuery,
+} from "@/lib/atlas-queries";
 import { chooseRunFileKey, type ExistingRunFile } from "@/lib/run-file-keys";
 import { ATLAS_LIMIT_OPTIONS } from "@/lib/atlas-search";
 import {
@@ -101,17 +95,6 @@ const PAGE_STEP = 25;
  *                     (event payload, artifact preview, delivery error). One deliberate
  *                     step up from the token size, never larger.
  */
-
-const BUTTON_BASE =
-  "inline-flex items-center justify-center rounded border px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest transition disabled:cursor-not-allowed disabled:opacity-40";
-
-const BUTTON_TONES = {
-  primary: "border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-  danger: "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20",
-  neutral: "border-border bg-secondary/30 text-foreground hover:bg-secondary",
-} as const;
-
-type ButtonTone = keyof typeof BUTTON_TONES;
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -180,12 +163,6 @@ function SectionLoading({ label }: { label: string }) {
  * "Your role cannot do this" is an accent-toned fact about the operator; anything else is a
  * destructive-toned fact about the request.
  */
-function errorTone(kind: ClientAtlasError["kind"]): string {
-  return kind === "forbidden"
-    ? "border-accent/40 bg-accent/10 text-accent"
-    : "border-destructive/30 bg-destructive/10 text-destructive";
-}
-
 function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const clientError = toClientAtlasError(error);
   const { title, description, retryable } = describeAtlasError(clientError);
@@ -209,28 +186,6 @@ function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void 
 }
 
 /**
- * Any mutation failure, rendered where the operator pressed the control.
- *
- * It goes through the same `describeAtlasError` as `SectionError` rather than printing the raw
- * message: Atlas answers an RBAC denial with the body `{"error": "forbidden"}`
- * (`atlas/app.py:241`), so the raw message of a denied Pause/Approve/Retry is the single
- * lowercase word "forbidden" — which, in a destructive box, reads as if Atlas rejected the
- * request rather than the operator's role.
- */
-function InlineError({ error }: { error: unknown }) {
-  if (!error) return null;
-  const clientError = toClientAtlasError(error);
-  const { title, description } = describeAtlasError(clientError);
-
-  return (
-    <div role="alert" className={`mt-3 rounded border px-3 py-2 ${errorTone(clientError.kind)}`}>
-      <p className="font-mono text-[10px] uppercase tracking-widest">{title}</p>
-      <p className="mt-1 text-xs leading-relaxed text-foreground">{description}</p>
-    </div>
-  );
-}
-
-/**
  * Why a control is unavailable, stated in the page rather than only in a tooltip.
  *
  * A disabled button with a `title` is invisible to anyone who does not hover it, and "why can't
@@ -247,119 +202,6 @@ function BlockedReasons({ reasons }: { reasons: Array<{ label: string; reason: s
         </li>
       ))}
     </ul>
-  );
-}
-
-function ActionButton({
-  label,
-  icon,
-  tone = "neutral",
-  blocked = null,
-  pending = false,
-  onClick,
-}: {
-  label: string;
-  icon?: ReactNode;
-  tone?: ButtonTone;
-  blocked?: string | null;
-  pending?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={blocked !== null || pending}
-      title={blocked ?? undefined}
-      onClick={onClick}
-      className={`${BUTTON_BASE} ${BUTTON_TONES[tone]}`}
-    >
-      {icon && !pending ? <span className="[&_svg]:size-3.5">{icon}</span> : null}
-      {pending ? "Working" : label}
-    </button>
-  );
-}
-
-/** The same button, behind an alert dialog. Used for every irreversible action on this page. */
-function ConfirmAction({
-  label,
-  tone = "danger",
-  blocked = null,
-  pending = false,
-  title,
-  confirmLabel,
-  description,
-  onConfirm,
-}: {
-  label: string;
-  tone?: ButtonTone;
-  blocked?: string | null;
-  pending?: boolean;
-  title: string;
-  confirmLabel: string;
-  description: ReactNode;
-  onConfirm: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-
-  /**
-   * The dialog stays open until the mutation settles (Phase 6). Closing on click made the
-   * confirmation optimistic: Atlas could still refuse, and the operator had already been
-   * shown a closed dialog that read as "done". Now confirm disables both buttons, blocks
-   * Escape/overlay dismissal while in flight, and closes only when the request settles — a
-   * refusal lands in the section's error slot with the dialog gone but the page state
-   * honest. The `wasPending` ref closes it on the transition, not on mount.
-   */
-  const wasPending = useRef(false);
-  useEffect(() => {
-    if (wasPending.current && !pending) setOpen(false);
-    wasPending.current = pending;
-  }, [pending]);
-
-  return (
-    <>
-      <ActionButton
-        label={label}
-        tone={tone}
-        blocked={blocked}
-        pending={pending}
-        onClick={() => setOpen(true)}
-      />
-      <AlertDialog
-        open={open}
-        onOpenChange={(next) => {
-          if (!next && pending) return;
-          setOpen(next);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-                {description}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Leave it alone</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={pending}
-              className={
-                tone === "danger"
-                  ? "bg-destructive-solid text-destructive-foreground hover:bg-destructive-solid/90"
-                  : undefined
-              }
-              onClick={(event) => {
-                event.preventDefault();
-                onConfirm();
-              }}
-            >
-              {pending ? "Working…" : confirmLabel}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
   );
 }
 
@@ -635,99 +477,6 @@ function RecoveryPanel({ run }: { run: RunView }) {
  * (`atlas/workflows.py:625,652`), so the control set is derived from the gate rather than
  * offered wholesale. Both kinds accept a rejection, and a rejection fails the run.
  */
-function ApprovalActions({ approval, runState }: { approval: ApprovalView; runState: string }) {
-  const decide = useDecideApproval();
-
-  if (approval.state.label !== "pending") {
-    return (
-      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-        decided {approval.decidedAt}
-      </span>
-    );
-  }
-
-  // Atlas re-reads the run inside `_pending_approval_context` and refuses any decision unless
-  // the run is parked at the gate, so a decision offered here would fail with its own message.
-  if (runState !== "waiting_for_human") {
-    return (
-      <span className="text-xs text-muted-foreground">
-        Atlas accepts a decision only while the run is &quot;waiting_for_human&quot;; this run is
-        &quot;{runState}&quot;.
-      </span>
-    );
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-2">
-      <div className="flex flex-wrap justify-end gap-2">
-        {approval.choices.length > 0 ? (
-          approval.choices.map((choice) => (
-            <ConfirmAction
-              key={choice.id}
-              label={choice.label}
-              tone="primary"
-              pending={decide.isPending}
-              title={`Take the "${choice.label}" branch?`}
-              confirmLabel={`Choose "${choice.label}"`}
-              description={
-                <p>
-                  Atlas records <span className="font-mono">{choice.label}</span> as the decision at{" "}
-                  <span className="font-mono">{approval.nodeKey}</span> and continues the run down
-                  that branch. A gate can only be decided once, and the run advances immediately.
-                </p>
-              }
-              onConfirm={() =>
-                decide.mutate({
-                  approvalId: approval.id,
-                  decision: "choose",
-                  choice: choice.id,
-                })
-              }
-            />
-          ))
-        ) : (
-          <ConfirmAction
-            label="Approve"
-            tone="primary"
-            pending={decide.isPending}
-            title="Approve this gate and continue?"
-            confirmLabel="Approve and continue"
-            description={
-              <p>
-                Atlas records the approval at <span className="font-mono">{approval.nodeKey}</span>{" "}
-                and continues the run past the gate. A gate can only be decided once, and the run
-                advances immediately.
-              </p>
-            }
-            onConfirm={() => decide.mutate({ approvalId: approval.id, decision: "approve" })}
-          />
-        )}
-        <ConfirmAction
-          label="Reject"
-          pending={decide.isPending}
-          title="Reject this gate and fail the run?"
-          confirmLabel="Reject and fail the run"
-          description={
-            <>
-              <p>
-                A rejection is not a &quot;no, take the other branch&quot;. Atlas marks the
-                gate&apos;s node failed and finalizes the whole run as{" "}
-                <span className="font-mono">failed</span> with the error{" "}
-                <span className="font-mono">human approval rejected at {approval.nodeKey}</span>.
-              </p>
-              <p>
-                Nothing downstream of the gate will run, and the run cannot be resumed afterwards.
-              </p>
-            </>
-          }
-          onConfirm={() => decide.mutate({ approvalId: approval.id, decision: "reject" })}
-        />
-      </div>
-      <InlineError error={decide.error} />
-    </div>
-  );
-}
-
 /**
  * The one thing an operator most needs to do on a parked run, lifted out of section ~11 to the
  * top of the page.
@@ -741,9 +490,13 @@ function ApprovalActions({ approval, runState }: { approval: ApprovalView; runSt
 function PendingApprovalCard({
   approvals,
   runState,
+  unstaffedIds,
+  eligibilityOf,
 }: {
   approvals: ApprovalView[];
   runState: string;
+  unstaffedIds: ReadonlySet<string>;
+  eligibilityOf: (approval: ApprovalView) => "eligible" | "not_eligible" | undefined;
 }) {
   const pending = approvals.filter((approval) => approval.state.label === "pending");
   if (runState !== "waiting_for_human" || pending.length === 0) return null;
@@ -804,7 +557,12 @@ function PendingApprovalCard({
                 </span>
               ) : null}
             </div>
-            <ApprovalActions approval={approval} runState={runState} />
+            <ApprovalActions
+              approval={approval}
+              runState={runState}
+              unstaffed={unstaffedIds.has(approval.id)}
+              eligibility={eligibilityOf(approval)}
+            />
           </li>
         ))}
       </ul>
@@ -1585,6 +1343,37 @@ function RunDetail() {
   const hasPendingGate = approvals.some((approval) => approval.state.label === "pending");
 
   /**
+   * Gates Atlas recorded as unstaffed (`approval_unstaffed`, Atlas G1). Only looked up while a
+   * G1 gate is pending on a parked run: receipts exist only on a G1 Atlas, and a decided gate
+   * needs no "No eligible approver" note.
+   */
+  const g1GatePending =
+    run.state.label === "waiting_for_human" &&
+    approvals.some((approval) => approval.state.label === "pending" && approval.receipt !== null);
+  const unstaffedLookup = useQuery({ ...unstaffedApprovalsQuery(run.id), enabled: g1GatePending });
+  const unstaffedIds = new Set(unstaffedLookup.data?.approvalIds ?? []);
+
+  /**
+   * Atlas's own answer to "which of these gates may I decide?" (`eligible=me`). A pending G1
+   * gate missing from it would be refused and the refusal audited, so the decision controls
+   * explain that instead of offering buttons — and offer an admin the override directly.
+   */
+  const pendingG1Ids = approvals
+    .filter((approval) => approval.state.label === "pending" && approval.receipt !== null)
+    .map((approval) => approval.id)
+    .sort();
+  const myEligible = useQuery({
+    ...eligibleApprovalsQuery(run.id, pendingG1Ids),
+    enabled: g1GatePending,
+  });
+  function eligibilityOf(approval: ApprovalView): "eligible" | "not_eligible" | undefined {
+    // Unknown until Atlas answered for exactly this set of gates; the controls then fall back to
+    // Atlas's own refusal.
+    if (!myEligible.data || !pendingG1Ids.includes(approval.id)) return undefined;
+    return myEligible.data.some((row) => row.id === approval.id) ? "eligible" : "not_eligible";
+  }
+
+  /**
    * Output keys this run's own graph snapshot declares.
    *
    * Read from the snapshot rather than the live workflow definition on purpose: the definition
@@ -1654,7 +1443,30 @@ function RunDetail() {
 
         <RecoveryPanel run={run} />
         <RunControls run={run} />
-        <PendingApprovalCard approvals={approvals} runState={run.state.label} />
+        <PendingApprovalCard
+          approvals={approvals}
+          runState={run.state.label}
+          unstaffedIds={unstaffedIds}
+          eligibilityOf={eligibilityOf}
+        />
+        {unstaffedLookup.isError ? (
+          <p className="-mt-6 mb-8 text-xs text-muted-foreground">
+            Atlas could not be asked whether this run&apos;s gates have eligible approvers, so a
+            gate without one is not marked.{" "}
+            <button
+              type="button"
+              onClick={() => void unstaffedLookup.refetch()}
+              className="text-primary underline underline-offset-2"
+            >
+              Check again
+            </button>
+          </p>
+        ) : unstaffedLookup.data && !unstaffedLookup.data.complete ? (
+          <p className="-mt-6 mb-8 text-xs text-muted-foreground">
+            This run&apos;s event history is longer than the 5,000 events scanned for unstaffed
+            gates, so a gate without eligible approvers may not be marked.
+          </p>
+        ) : null}
 
         <section className="mb-8">
           <SectionHeading>Run graph</SectionHeading>
@@ -1689,6 +1501,12 @@ function RunDetail() {
           />
           <Field label="Workflow" value={run.workflowDefinitionId ?? "—"} />
           <Field label="Run id" value={run.id} />
+          {run.trigger ? (
+            <Field
+              label="Started by trigger"
+              value={`${run.trigger.id} · ${run.trigger.createdByUsername ? `created by ${run.trigger.createdByUsername}` : "creator not recorded"}`}
+            />
+          ) : null}
         </div>
 
         <RunInputSection detail={detail} />
@@ -1807,7 +1625,14 @@ function RunDetail() {
                 key: "actions",
                 header: "Act",
                 className: "text-right",
-                render: (a) => <ApprovalActions approval={a} runState={run.state.label} />,
+                render: (a) => (
+                  <ApprovalActions
+                    approval={a}
+                    runState={run.state.label}
+                    unstaffed={unstaffedIds.has(a.id)}
+                    eligibility={eligibilityOf(a)}
+                  />
+                ),
               },
             ]}
           />

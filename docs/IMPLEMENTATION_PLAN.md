@@ -308,3 +308,23 @@ Close-out:
   here: the troubleshooting row in both web user guides (`web-user-guide-en.md:689`,
   `web-user-guide-th.md:671`) still says attaching a file to a run is API-only.
 - **Gate:** confirmed by the owner on 2026-12-01. U1 may start; U2 still needs G4.
+
+## Governance proof U1 — approver inbox (2026-12-01) — Completed, awaiting owner gate
+
+Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified against Atlas
+`5cdb931` (on Atlas `main` as `a57ebe0`). Plan and decisions: `APPROVER_INBOX_PLAN.md`.
+
+- `approver` joins `ATLAS_ROLES` and the role labels; navigation offers **Approvals** to admin,
+  operator and approver (`src/lib/nav-access.ts`, UX only).
+- `/approvals` lists `eligible=me` pending gates as phone-first cards with confirmed decisions
+  and Atlas's receipt afterwards. An Atlas before G1 ignores the filter, and the page says
+  every pending approval is listed.
+- Run detail shows decision receipts and the trigger receipt and marks unstaffed gates from
+  `approval_unstaffed` events. It asks `eligible=me` for the run's gates, so a gate the user
+  may not decide shows why instead of buttons, and an admin gets the reasoned override there. Decision controls moved to
+  `components/atlas/approval-actions.tsx` and `run-actions.tsx` so both pages share them.
+- Not in U1: the gate inspector's `approvers` editor, Fleet `gate_required` and unguarded-node
+  errors (U2, which also needs G4).
+- Still to tick in the Atlas repository: plan §5 row U1, one `PROGRESS.md` row and one
+  `CHANGELOG.md` Unreleased entry.
+- **Gate:** the owner confirms U1 before U2 starts.

@@ -14,8 +14,8 @@
 import { ATLAS_LIMIT_MAX, ATLAS_LIMIT_MIN } from "./atlas-limits";
 import type { JsonObject, JsonValue } from "./workflow-graph";
 
-/** The four roles Atlas recognises. Atlas is the only authority that enforces them. */
-export const ATLAS_ROLES = ["admin", "operator", "viewer", "auditor"] as const;
+/** The five roles Atlas recognises (`approver` since Atlas G1). Atlas is the only authority that enforces them. */
+export const ATLAS_ROLES = ["admin", "operator", "viewer", "auditor", "approver"] as const;
 export type AtlasRole = (typeof ATLAS_ROLES)[number];
 
 export const ATLAS_USER_STATUSES = ["active", "disabled"] as const;
@@ -512,6 +512,8 @@ export interface AtlasWorkflowRun {
   interface_snapshot?: AtlasWorkflowInterface | null;
   /** The workflow `version` this run started against, frozen the same way. */
   workflow_version_snapshot?: number | null;
+  /** Present only on trigger-started runs created by a G1 Atlas; absent on direct and older runs. */
+  trigger?: AtlasRunTriggerReceipt;
 }
 
 /** A runtime node of a run (`atlas/app.py:669`, `atlas/db.py:340-356`). Ordered oldest-first. */
@@ -558,6 +560,24 @@ export interface AtlasApproval {
   updated_at: string;
   /** Highest overdue-reminder step already notified (D2c-2); 0 or absent means none. */
   overdue_level?: number;
+  /**
+   * Decision receipt (Atlas G1, ADR 0003). Always present on a G1 Atlas, null on pending,
+   * cancelled and pre-G1 decisions; the keys are absent entirely on an Atlas before G1, which is
+   * how this client tells the two apart (`hasDecisionReceipt`).
+   */
+  decided_by?: string | null;
+  decided_by_username?: string | null;
+  decided_via?: AtlasDecisionMethod | null;
+}
+
+/** How a G1 approval was decided: a saved eligible member, an explicit admin override, or the pre-G1 rule. */
+export type AtlasDecisionMethod = "eligible" | "admin_override" | "legacy";
+
+/** Trigger receipt on a trigger-started run (Atlas G1): the trigger and who created it, frozen at creation. */
+export interface AtlasRunTriggerReceipt {
+  id: string;
+  created_by: string | null;
+  created_by_username: string | null;
 }
 
 /** `GET /api/workflow-runs/{id}` (`atlas/app.py:666-673`). */

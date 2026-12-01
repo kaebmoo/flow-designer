@@ -24,6 +24,7 @@ import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppConversationsRouteImport } from './routes/_app/conversations'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppArtifactsRouteImport } from './routes/_app/artifacts'
+import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppWorkflowsIndexRouteImport } from './routes/_app/workflows.index'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs.index'
 import { Route as ApiExportsUsageCsvRouteImport } from './routes/api.exports.usage-csv'
@@ -108,6 +109,11 @@ const AppArtifactsRoute = AppArtifactsRouteImport.update({
   path: '/artifacts',
   getParentRoute: () => AppRoute,
 } as any)
+const AppApprovalsRoute = AppApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWorkflowsIndexRoute = AppWorkflowsIndexRouteImport.update({
   id: '/workflows/',
   path: '/workflows/',
@@ -157,6 +163,7 @@ const ApiArtifactsIdContentRoute = ApiArtifactsIdContentRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/approvals': typeof AppApprovalsRoute
   '/artifacts': typeof AppArtifactsRoute
   '/audit': typeof AppAuditRoute
   '/conversations': typeof AppConversationsRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/approvals': typeof AppApprovalsRoute
   '/artifacts': typeof AppArtifactsRoute
   '/audit': typeof AppAuditRoute
   '/conversations': typeof AppConversationsRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_app/approvals': typeof AppApprovalsRoute
   '/_app/artifacts': typeof AppArtifactsRoute
   '/_app/audit': typeof AppAuditRoute
   '/_app/conversations': typeof AppConversationsRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/approvals'
     | '/artifacts'
     | '/audit'
     | '/conversations'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/approvals'
     | '/artifacts'
     | '/audit'
     | '/conversations'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/auth'
+    | '/_app/approvals'
     | '/_app/artifacts'
     | '/_app/audit'
     | '/_app/conversations'
@@ -428,6 +440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppArtifactsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/approvals': {
+      id: '/_app/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof AppApprovalsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/workflows/': {
       id: '/_app/workflows/'
       path: '/workflows'
@@ -495,6 +514,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppApprovalsRoute: typeof AppApprovalsRoute
   AppArtifactsRoute: typeof AppArtifactsRoute
   AppAuditRoute: typeof AppAuditRoute
   AppConversationsRoute: typeof AppConversationsRoute
@@ -514,6 +534,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppApprovalsRoute: AppApprovalsRoute,
   AppArtifactsRoute: AppArtifactsRoute,
   AppAuditRoute: AppAuditRoute,
   AppConversationsRoute: AppConversationsRoute,
