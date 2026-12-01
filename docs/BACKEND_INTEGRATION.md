@@ -11,6 +11,12 @@ U1 then adopted the `approver` role, `eligible=me`, decision receipts, the trigg
 the admin override (see "Gate approvers and the approver inbox" below). Editing gate
 `approvers` stays with U2.
 
+U2 check (2026-12-02): verified against Atlas 163a943 (main; G1 and G4 merged, ADR 0004 with
+owner decisions 12 and 13). Before any U2 change, `bun run test:contract` passed 188 with 3
+skipped, run with `ATLAS_REPO_PATH` set to a `git archive` snapshot of that commit, so no
+existing contract test assumed that firing a trigger stamps `system:trigger`. U2 adopts G4
+below ("Gate-required workers (U2, Atlas G4 `163a943`)").
+
 Date inspected: 2026-10-31
 
 Atlas checkout: `/Users/seal/Documents/GitHub/atlas-control-plane`
@@ -497,7 +503,7 @@ Role → permissions:
 | `operator` | `read`, `jobs.run`, `workflows.run`, `approvals.decide`, `workflows.manage`, `workers.poll`, `resources.manage`, `deliveries.read` (no `admin`, no `audit.read`) |
 | `auditor`  | `read`, `audit.read`, `deliveries.read`                                                                                                                          |
 | `viewer`   | `read`                                                                                                                                                           |
-| `approver` | `read`, `approvals.decide` (Atlas G1, `5cdb931`; adopted in U1)                                                                                                  |
+| `approver` | `read`, `approvals.decide` (Atlas G1, `5cdb931`; adopted in U1, re-verified at `163a943`)                                                                        |
 
 Route → required permission (used to decide which UI actions to show):
 
@@ -547,6 +553,36 @@ Adopted 2026-12-01 on `feat/u1-approver-inbox`; contract-tested in
   `ATLAS_LIMITATIONS.md`).
 - `atlasLogin`, `atlasGetMeResponse` and `isAtlasUser` accept `approver` (it is in
   `ATLAS_ROLES`), so the Users page also offers the role.
+
+## Gate-required workers (U2, Atlas G4 `163a943`)
+
+Contract as read in `docs/specs/api-reference-en.md` and `docs/adr/0004-gate-required-workers.md`
+at Atlas `163a943`:
+
+- Every Worker carries a boolean `gate_required` (false on new and migrated rows). Only
+  `POST /api/workers/{id}/gate-required` with exactly `{"gate_required": <boolean>}` changes
+  it (admin; `400 invalid_gate_required`; unknown worker `404`; a same-value call adds no audit
+  row). Upsert and polling never write it.
+- `403 {"error":"worker_gate_required","worker_id"}` refuses a marked winning worker without
+  authority. Of the routes flow-designer calls, only the AI builder routes can return it
+  (`draft`, `explain`, `repair`, `suggest-triggers`, `suggest-workers`) when the selected
+  `workflow_builder` worker is marked. flow-designer sends no ad-hoc job and no route preview.
+- `400 {"error":"workflow_worker_gate_required","worker_id","node_key","reason"}` rejects a
+  worker or manager pin to a marked worker (directly or through its workspace) without a
+  qualifying guard, on create, PUT, validate, pack import and the final draft or repair
+  result. `reason` is one of `node_is_start`, `missing_incoming_edges`,
+  `invalid_predecessor`, `guard_join_is_start`, `guard_join_missing_incoming_edges`,
+  `guard_gate_requires_approvers_and_exclusion`.
+- A guarding gate is a `human_gate` with valid `approvers` and `exclude_requester: true`,
+  directly before the protected node or before its sole `all` join.
+- Background refusals put `worker_gate_required` in the node, job or handoff `error`, or
+  `worker_gate_required_recovery_replay` when the visit was already dispatched once. A replay
+  needs a new run and a new approval.
+- ADR 0004 decision 12: `POST /api/workflow-triggers/{id}/fire` makes the **firing** account
+  the run's private requester, so whoever fires from flow-designer cannot decide or override
+  that run's gates with `exclude_requester: true`. Scheduler and internal-event fires keep
+  `system:trigger`. The requester is never returned; the run's `trigger` receipt is
+  provenance only.
 
 ## Error and auth contract
 
