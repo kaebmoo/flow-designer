@@ -297,8 +297,8 @@ Close-out:
   draft-vs-active is present except the trigger-fire notice. Four flow-designer follow-ups
   (F1–F4) are filed in the record; none is an Atlas limitation, so `ATLAS_LIMITATIONS.md` is
   unchanged. None is scheduled.
-- `BACKEND_INTEGRATION.md` records the contract run against Atlas `5cdb931` (branch
-  `feat/g1-gate-approvers`, not yet on `main`). G1 adoption stays with U1 and U2; U2 also
+- `BACKEND_INTEGRATION.md` records the contract run against Atlas `5cdb931`, which
+  landed on Atlas `main` as `a57ebe0` (#64) with an identical `atlas/` tree. G1 adoption stays with U1 and U2; U2 also
   needs G4.
 - Still to tick in the Atlas repository (this run did not edit it): plan §5 row U0 (☐ → ✅),
   the plan §9 row for `4f39635` (point it at this record), one `PROGRESS.md` close-out row and

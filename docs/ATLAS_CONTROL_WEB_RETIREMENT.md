@@ -1,8 +1,8 @@
 # atlas-control-web retirement and parity record
 
 Status: recorded 2026-12-01 (governance-proof plan stage U0, docs only). Compared against
-flow-designer `cb88bf3` (`main`). Atlas reference: `5cdb931` (branch `feat/g1-gate-approvers`,
-not yet on `main`), plan §9 of `docs/plans/governance-proof-plan.md` in the Atlas repository.
+flow-designer `cb88bf3` (`main`). Atlas reference: `5cdb931`, which landed on
+Atlas `main` as `a57ebe0` (#64) with an identical `atlas/` tree; plan §9 of `docs/plans/governance-proof-plan.md` in the Atlas repository.
 
 ## Retirement facts
 

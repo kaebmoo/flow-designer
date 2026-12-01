@@ -786,8 +786,8 @@ Docs only. Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 r
       limitation, so `ATLAS_LIMITATIONS.md` is unchanged.
 - [x] `PRODUCT.md` and `docs/README.md` link the record; `PRODUCT.md`'s out-of-scope list is
       unchanged.
-- [x] `BACKEND_INTEGRATION.md` records the check against Atlas `5cdb931` (branch
-      `feat/g1-gate-approvers`, not yet on `main`): `bun run test:contract` 182 passed /
+- [x] `BACKEND_INTEGRATION.md` records the check against Atlas `5cdb931` (on `main`
+      as `a57ebe0`, #64, same `atlas/` tree): `bun run test:contract` 182 passed /
       3 skipped with `ATLAS_REPO_PATH` at a frozen worktree of that commit.
 - [x] Gate green: `lint`, `format:check`, `typecheck`, `test`, `scan:bundle`, `build`. No new
       check and no mutation test: the stage adds no code. No e2e run: no route or mutation.

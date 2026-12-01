@@ -3,8 +3,9 @@
 Status: full release matrix requalified on 2026-10-31 against Atlas `375ac85` (`main`); production
 release still requires deployment/operator inputs recorded in `docs/RELEASE_READINESS.md`.
 
-U0 check (2026-12-01): verified against Atlas 5cdb931 (branch feat/g1-gate-approvers, not yet on
-main). `bun run test:contract` passed 182 with 3 skipped, run with `ATLAS_REPO_PATH` set to a
+U0 check (2026-12-01): verified against Atlas 5cdb931, which landed on Atlas main as a57ebe0 (#64)
+whose `atlas/` tree is identical (only `scripts/check_gate_approvers.py` differs).
+`bun run test:contract` passed 182 with 3 skipped, run with `ATLAS_REPO_PATH` set to a
 frozen worktree of that commit. This covers only the contracts flow-designer already uses. The
 G1 additions (the `approver` role, gate `approvers`, decision receipts, trigger creator fields
 and the N1/D2 401s) are not adopted yet; that is U1 and U2.
