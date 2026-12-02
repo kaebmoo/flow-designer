@@ -632,6 +632,17 @@ Contract-tested in `tests/contract/u0-followups.contract.test.ts`.
   (`handoff_worker_id`, `handoff_workspace_id`, `handoff_job_id`, `handoff_error`). Job detail
   shows them. A running job streams over the same-origin relay `api.jobs.$id.events`.
 
+## Atlas workflow templates (F3, 2026-12-02, Atlas `163a943`)
+
+- `GET /api/workflow-templates` returns `{templates: [{id, name, description, graph, policy}]}`
+  (four built-ins). `listWorkflowTemplatesFn` parses each like a stored workflow and fails
+  closed (`toAtlasTemplateView` in `src/lib/workflow-examples.ts`); `/workflows` offers them
+  under **From Atlas** and creates through the normal `POST /api/workflows`.
+- The templates route by `role`. Atlas's create resolves role routing and refuses with
+  `400 workflow node <key> role has no matching worker: <role>` until a worker has each role,
+  so every card names its roles and shows that refusal in place. Contract-tested in
+  `tests/contract/u0-followups.contract.test.ts`.
+
 ## Error and auth contract
 
 - `401`: clear/revalidate the flow-designer session and redirect to `/auth`.

@@ -232,12 +232,14 @@ node/edge, version, แก้ไขล่าสุด) **New workflow** สร�
 ใช้งานได้จริงบน Atlas ทันที (worker node เดียว ไม่มี edge) แล้วเปิด editor
 ให้เลย — ไม่มีขั้นตอน draft ฝั่ง client ก่อน
 
-**Starter workflows** มีตัวอย่างพร้อมใช้ 4 แบบ กดครั้งเดียวสร้างได้เลย
-(**Create example**): **Daily News Brief**, **Customer Complaint Handler**,
-**Weekly Sales Report** และ **Blog Post Pipeline** (คนละชุดกับ template
-ระดับ API ในตัวของ Atlas เอง 4 แบบ — News Desk, Researcher → Writer →
-Reviewer, Coder → Tester → Reviewer และ Manager-directed loop — ซึ่งเรียกได้
-เฉพาะผ่าน `GET /api/workflow-templates`)
+**Starter workflows** แบ่งเป็นสองกลุ่ม แต่ละการ์ดกดครั้งเดียวสร้างได้เลย
+(**Create example**) กลุ่ม **Examples** เป็นตัวอย่างของแอปนี้เอง ได้แก่
+**Daily News Brief**, **Customer Complaint Handler**, **Weekly Sales Report**
+และ **Blog Post Pipeline** ส่วนกลุ่ม **From Atlas** คือ template ในตัวของ Atlas
+(`GET /api/workflow-templates`) ได้แก่ News Desk, Researcher → Writer → Reviewer,
+Coder → Tester → Reviewer และ Manager-directed loop ซึ่งเลือก worker ตาม role
+การ์ดแต่ละใบจะบอก role ที่ต้องใช้ Atlas จะสร้างให้ก็ต่อเมื่อมี worker ครบทุก role
+ถ้ายังไม่ครบ เหตุผลที่ Atlas ปฏิเสธจะแสดงบนการ์ดใบนั้น
 
 **Draft with AI** เปิด dialog สำหรับ proposal ชั่วคราว ให้เขียนอธิบาย workflow
 เป็นภาษาคน แล้วเปิดหน้าต่างค้างไว้ระหว่างที่ Atlas เรียก builder model ที่ตั้งค่า

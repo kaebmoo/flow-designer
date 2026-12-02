@@ -34,6 +34,7 @@ import {
   atlasListJobs,
   atlasListUsers,
   atlasListWorkers,
+  atlasListWorkflowTemplates,
   atlasListWorkflowRuns,
   atlasListWorkflows,
   atlasListWorkspaces,
@@ -73,6 +74,7 @@ import {
   type WorkspaceView,
 } from "./atlas-mappers";
 import type { AtlasPackBundle } from "./atlas-types";
+import { toAtlasTemplateView, type AtlasTemplateView } from "./workflow-examples";
 import { clearSession, requireAtlasToken } from "./auth.server";
 import { currentRequestSignal } from "./request-signal.server";
 
@@ -196,6 +198,14 @@ function validateOptionalId(data: unknown, field: string): string | undefined {
 export const getMetricsFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<AtlasResult<MetricsView>> =>
     read(async (token, options) => toMetricsView(await atlasGetMetrics(token, options))),
+);
+
+/** `GET /api/workflow-templates` — Atlas's built-in starters, parsed for the editor (F3). */
+export const listWorkflowTemplatesFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AtlasResult<AtlasTemplateView[]>> =>
+    read(async (token, options) =>
+      (await atlasListWorkflowTemplates(token, options)).map(toAtlasTemplateView),
+    ),
 );
 
 /** `GET /api/workers` — the whole table; Atlas accepts no limit or filter on this route. */

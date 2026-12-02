@@ -12,6 +12,7 @@ import {
   atlasFireWorkflowTrigger,
   atlasGetJob,
   atlasListTriggerEvents,
+  atlasListWorkflowTemplates,
   atlasLogin,
   atlasUpdateWorkflowTrigger,
   atlasUpsertWorker,
@@ -19,6 +20,8 @@ import {
 import { toJobDetailView, toTriggerEventView } from "@/lib/atlas-mappers";
 import { resetServerEnvCache } from "@/lib/env.server";
 import { describeFireOutcome, toFireOutcome } from "@/lib/trigger-fire";
+import { toAtlasTemplateView } from "@/lib/workflow-examples";
+import { serializeWorkflowGraph, serializeWorkflowPolicy } from "@/lib/workflow-graph";
 import {
   ADMIN_CREDENTIALS,
   atlasAvailable,
@@ -130,5 +133,41 @@ describe.skipIf(!available)("retirement follow-ups against Atlas", () => {
     expect(view.handoff).toMatchObject({ workerId: target.id, workspaceId: null });
     expect(view.callbackDeadline).toBeNull();
     expect(view.parentJobId).toBeNull();
+  });
+
+  it("F3: every Atlas template opens in this editor, and creates once its roles have workers", async () => {
+    const templates = (await atlasListWorkflowTemplates(adminToken)).map(toAtlasTemplateView);
+    expect(templates.length).toBeGreaterThan(0);
+    for (const template of templates) {
+      expect("example" in template, `${template.id} is modelled`).toBe(true);
+    }
+    const first = templates[0]!;
+    if (!("example" in first)) return;
+    expect(first.roles.length).toBeGreaterThan(0);
+    const body = {
+      name: first.example.name,
+      description: first.example.description,
+      graph: serializeWorkflowGraph(first.example.graph),
+      policy: serializeWorkflowPolicy(first.example.policy),
+    };
+
+    // Atlas resolves role routing on create: no worker with the role, no workflow.
+    const refused = await atlasCreateWorkflow(adminToken, body).then(
+      () => null,
+      (error: unknown) => error as { kind: string; message: string },
+    );
+    expect(refused?.kind).toBe("validation");
+    expect(refused?.message).toMatch(/role has no matching worker/);
+
+    for (const role of first.roles) {
+      await atlasUpsertWorker(adminToken, {
+        name: `F3 ${role}`,
+        base_url: `http://127.0.0.1:9/f3-${role}`,
+        role,
+      });
+    }
+    const created = await atlasCreateWorkflow(adminToken, body);
+    expect(created.name).toBe(first.name);
+    expect((created.graph as { start: string }).start).toBe(first.example.graph.start);
   });
 });

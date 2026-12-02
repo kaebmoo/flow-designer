@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import type { SearchSchemaInput } from "@tanstack/react-router";
-import { ChevronRight, Loader2, Plus, Sparkles, Workflow } from "lucide-react";
+import { AlertTriangle, ChevronRight, Loader2, Plus, Sparkles, Workflow } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyHint, FilterChip, PageHeader, StatusPill } from "@/components/atlas/page";
@@ -13,7 +13,7 @@ import { WindowNotice } from "@/components/atlas/window";
 import { ATLAS_LIMIT_OPTIONS, parseLimitSearch } from "@/lib/atlas-search";
 import { counted } from "@/lib/plural";
 import { toClientAtlasError } from "@/lib/atlas-mappers";
-import { workflowsQuery } from "@/lib/atlas-queries";
+import { workflowTemplatesQuery, workflowsQuery } from "@/lib/atlas-queries";
 import { serializeWorkflowGraph, serializeWorkflowPolicy } from "@/lib/workflow-graph";
 import { WORKFLOW_EXAMPLES, type WorkflowExample } from "@/lib/workflow-examples";
 import { WorkflowPackImportDialog } from "@/components/atlas/workflow-pack-import-dialog";
@@ -59,7 +59,11 @@ function WorkflowsIndex() {
   // Which control kicked off the in-flight create, so only that button shows "Creating…"
   // (`create.isPending` alone is global and would relabel every create button at once).
   const [pendingCreateId, setPendingCreateId] = useState<string | null>(null);
+  // Which create failed, so its refusal shows beside the control that asked (a starter card far
+  // down a populated page, or the header's New workflow).
+  const [failedCreateId, setFailedCreateId] = useState<string | null>(null);
   const workflows = useQuery(workflowsQuery({ limit }));
+  const atlasTemplates = useQuery(workflowTemplatesQuery());
   const create = useCreateWorkflow();
   const draftCreate = useCreateWorkflow();
   const canImportPacks =
@@ -71,7 +75,7 @@ function WorkflowsIndex() {
     if (!open) draftCreate.reset();
   };
 
-  const createWorkflow = (example?: WorkflowExample) => {
+  const createWorkflow = (example?: WorkflowExample, pendingKey?: string) => {
     const template = example
       ? {
           name: example.name,
@@ -90,10 +94,13 @@ function WorkflowsIndex() {
           policy: {},
         };
 
-    setPendingCreateId(example ? example.id : NEW_WORKFLOW_ID);
+    const key = example ? (pendingKey ?? example.id) : NEW_WORKFLOW_ID;
+    setPendingCreateId(key);
+    setFailedCreateId(null);
     create.mutate(template, {
       onSuccess: (workflow) =>
         routerNavigate({ to: "/workflows/$id", params: { id: workflow.id } }),
+      onError: () => setFailedCreateId(key),
       // Success navigates away; on error we re-enable the controls and clear the label.
       onSettled: () => setPendingCreateId(null),
     });
@@ -129,60 +136,125 @@ function WorkflowsIndex() {
    */
   const existingNames = new Set(workflows.data?.items.map((item) => item.name) ?? []);
 
-  // One grid of starter cards, reused whether the operator's list is empty (shown prominently)
-  // or populated (tucked into a "Start from a template" disclosure below the list).
-  const starterGrid = (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {WORKFLOW_EXAMPLES.map((example) => {
-        const isPending = pendingCreateId === example.id;
-        const alreadyCreated = existingNames.has(example.name);
-        return (
-          <div
-            key={example.id}
-            className="flex min-h-48 flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/35"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-sm font-bold leading-snug">{example.name}</h3>
-                {/*
-                  Beside the title, not in the footer: it is a fact about the workflow, and
-                  putting it with the node/edge counts gave this one card a three-line footer
-                  while its siblings had one, breaking the row's baseline.
-                */}
-                {alreadyCreated ? (
-                  <span className="shrink-0 rounded border border-border px-1.5 py-px font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
-                    In your list
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                {example.description}
-              </p>
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                {counted(example.graph.nodes.length, "node")} ·{" "}
-                {counted(example.graph.edges.length, "edge")}
+  // One starter card, whether the workflow comes from flow-designer's examples or from Atlas's
+  // built-in templates; both are created through Atlas's normal workflow create.
+  const starterCard = (example: WorkflowExample, pendingKey: string, roles?: string[]) => {
+    const isPending = pendingCreateId === pendingKey;
+    const alreadyCreated = existingNames.has(example.name);
+    return (
+      <article
+        key={pendingKey}
+        aria-label={example.name}
+        className="flex min-h-48 flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/35"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm font-bold leading-snug">{example.name}</h3>
+            {/*
+                Beside the title, not in the footer: it is a fact about the workflow, and
+                putting it with the node/edge counts gave this one card a three-line footer
+                while its siblings had one, breaking the row's baseline.
+              */}
+            {alreadyCreated ? (
+              <span className="shrink-0 rounded border border-border px-1.5 py-px font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
+                In your list
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={create.isPending}
-                onClick={() => createWorkflow(example)}
-              >
-                {isPending ? (
-                  <Loader2
-                    className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                ) : null}
-                {isPending ? "Creating…" : alreadyCreated ? "Create another" : "Create example"}
-              </Button>
-            </div>
+            ) : null}
           </div>
-        );
-      })}
+          <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+            {example.description}
+          </p>
+          {roles && roles.length > 0 ? (
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              Needs workers with the roles{" "}
+              <span className="font-mono text-foreground">{roles.join(", ")}</span>.
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+          <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+            {counted(example.graph.nodes.length, "node")} ·{" "}
+            {counted(example.graph.edges.length, "edge")}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={create.isPending}
+            onClick={() => createWorkflow(example, pendingKey)}
+          >
+            {isPending ? (
+              <Loader2
+                className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : null}
+            {isPending ? "Creating…" : alreadyCreated ? "Create another" : "Create example"}
+          </Button>
+        </div>
+        {create.error && failedCreateId === pendingKey ? (
+          <p role="alert" className="mt-3 text-xs leading-relaxed text-destructive">
+            {create.error.message}
+          </p>
+        ) : null}
+      </article>
+    );
+  };
+
+  // The starter cards, reused whether the operator's list is empty (shown prominently) or
+  // populated (tucked into a "Start from a template" disclosure below the list): this
+  // client's examples, then Atlas's own templates (`GET /api/workflow-templates`, F3).
+  const starterGrid = (
+    <div className="space-y-6">
+      <section aria-label="Examples">
+        <h3 className="mb-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+          Examples
+        </h3>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {WORKFLOW_EXAMPLES.map((example) => starterCard(example, example.id))}
+        </div>
+      </section>
+      <section aria-label="From Atlas">
+        <h3 className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+          From Atlas
+        </h3>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Atlas&apos;s built-in templates. They pick workers by role, and Atlas creates one only
+          once a worker exists for each role it names.
+        </p>
+        {atlasTemplates.isPending ? (
+          <LoadingState label="Loading Atlas templates" />
+        ) : atlasTemplates.isError ? (
+          <AtlasErrorState
+            error={toClientAtlasError(atlasTemplates.error)}
+            onRetry={() => void atlasTemplates.refetch()}
+          />
+        ) : atlasTemplates.data.length === 0 ? (
+          <EmptyHint>Atlas offers no built-in templates.</EmptyHint>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {atlasTemplates.data.map((template) =>
+              "example" in template ? (
+                starterCard(template.example, `atlas:${template.id}`, template.roles)
+              ) : (
+                <div
+                  key={`atlas:${template.id}`}
+                  className="flex min-h-48 flex-col rounded-lg border border-border bg-card p-4"
+                >
+                  <h4 className="text-sm font-bold leading-snug">{template.name}</h4>
+                  <p className="mt-2 flex gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                    <AlertTriangle
+                      className="mt-0.5 size-3.5 shrink-0 text-warning"
+                      aria-hidden="true"
+                    />
+                    <span>This editor cannot open this template: {template.unavailable}</span>
+                  </p>
+                </div>
+              ),
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 
@@ -269,7 +341,7 @@ function WorkflowsIndex() {
       <div className="flex-1 overflow-y-auto px-8 py-6">
         {/* Outside the list branches on purpose: creating the first workflow fails from the
             empty state, which is exactly where the message would otherwise be invisible. */}
-        {create.error ? (
+        {create.error && failedCreateId === NEW_WORKFLOW_ID ? (
           <p role="alert" className="mb-4 text-xs text-destructive">
             {create.error.message}
           </p>
@@ -331,7 +403,8 @@ function WorkflowsIndex() {
                     Starter workflows
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Four Atlas-native examples you can create and customize.
+                    Examples from this app and Atlas&apos;s built-in templates, to create and
+                    customize.
                   </p>
                 </div>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -394,7 +467,8 @@ function WorkflowsIndex() {
               </summary>
               <div className="border-t border-border p-4">
                 <p className="mb-3 text-xs text-muted-foreground">
-                  Four Atlas-native examples you can create and customize.
+                  Examples from this app and Atlas&apos;s built-in templates, to create and
+                  customize.
                 </p>
                 {starterGrid}
               </div>

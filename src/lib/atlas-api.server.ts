@@ -35,6 +35,7 @@ import {
   readAtlasErrorMessage,
   type AtlasApiToken,
   type AtlasTriggerEvent,
+  type AtlasWorkflowTemplate,
   type AtlasApproval,
   type AtlasApprovalDecision,
   type AtlasArtifact,
@@ -1016,6 +1017,23 @@ export async function atlasListWorkflowTriggers(
   return expectShape<{ triggers: AtlasWorkflowTrigger[] }>(payload, (value) =>
     isAtlasRowListEnvelope(value, "triggers"),
   ).triggers;
+}
+
+/** `GET /api/workflow-templates` — Atlas's built-in starter workflows (retirement F3). */
+export async function atlasListWorkflowTemplates(
+  token: string,
+  options: AtlasCallOptions = {},
+): Promise<AtlasWorkflowTemplate[]> {
+  const payload = await atlasRequest({
+    method: "GET",
+    path: "/api/workflow-templates",
+    token,
+    ...options,
+  });
+
+  return expectShape<{ templates: AtlasWorkflowTemplate[] }>(payload, (value) =>
+    isAtlasRowListEnvelope(value, "templates"),
+  ).templates;
 }
 
 /** `GET /api/workflow-triggers/{id}/events` — a trigger's fire history, newest first. */

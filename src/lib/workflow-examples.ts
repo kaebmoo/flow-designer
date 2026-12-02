@@ -1,4 +1,10 @@
-import type { WorkflowGraph, WorkflowPolicy } from "./workflow-graph";
+import type { AtlasWorkflowTemplate } from "./atlas-types";
+import {
+  parseWorkflowGraph,
+  parseWorkflowPolicy,
+  type WorkflowGraph,
+  type WorkflowPolicy,
+} from "./workflow-graph";
 
 export interface WorkflowExample {
   id: string;
@@ -278,3 +284,38 @@ export const WORKFLOW_EXAMPLES: readonly WorkflowExample[] = [
     policy: { max_iterations: 3 },
   },
 ];
+
+/**
+ * An Atlas built-in template (`GET /api/workflow-templates`), offered beside the examples above
+ * (retirement follow-up F3). Parsed like any stored workflow, failing closed: a template this
+ * editor cannot model is listed with the reason and never created.
+ */
+export type AtlasTemplateView =
+  | { id: string; name: string; description: string; roles: string[]; example: WorkflowExample }
+  | { id: string; name: string; description: string; roles: string[]; unavailable: string };
+
+export function toAtlasTemplateView(template: AtlasWorkflowTemplate): AtlasTemplateView {
+  const name = template.name || template.id;
+  const description = template.description ?? "";
+  const graph = parseWorkflowGraph(template.graph);
+  const policy = parseWorkflowPolicy(template.policy ?? {});
+  if (!graph.ok || !policy.ok) {
+    const unavailable = !graph.ok ? graph.reason : !policy.ok ? policy.reason : "";
+    return { id: template.id, name, description, roles: [], unavailable };
+  }
+  // These templates route by worker role, so a run needs a worker for each role.
+  const roles = [
+    ...new Set(
+      graph.value.nodes.flatMap((node) =>
+        (node.type === "worker" || node.type === "manager") && node.role ? [node.role] : [],
+      ),
+    ),
+  ];
+  return {
+    id: template.id,
+    name,
+    description,
+    roles,
+    example: { id: template.id, name, description, graph: graph.value, policy: policy.value },
+  };
+}

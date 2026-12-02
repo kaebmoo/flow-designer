@@ -21,6 +21,7 @@ export const queryKeys = {
 
   /** `GET /api/workers` — unparameterised: Atlas accepts no limit or filter. */
   workers: () => ["atlas", "workers"] as const,
+  workflowTemplates: () => ["atlas", "workflow-templates"] as const,
 
   /** `GET /api/workspaces` — unparameterised for the same reason. */
   workspaces: () => ["atlas", "workspaces"] as const,

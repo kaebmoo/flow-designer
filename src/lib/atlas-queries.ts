@@ -35,6 +35,7 @@ import {
   listRunsFn,
   listUsersFn,
   listWorkersFn,
+  listWorkflowTemplatesFn,
   listWorkflowsFn,
   listWorkspacesFn,
   type AtlasResult,
@@ -103,6 +104,15 @@ export function metricsQuery() {
   return queryOptions({
     queryKey: queryKeys.metrics(),
     queryFn: async ({ signal }) => unwrap(await getMetricsFn({ signal })),
+    ...shared,
+  });
+}
+
+/** Atlas's built-in starter workflows (retirement follow-up F3). */
+export function workflowTemplatesQuery() {
+  return queryOptions({
+    queryKey: queryKeys.workflowTemplates(),
+    queryFn: async ({ signal }) => unwrap(await listWorkflowTemplatesFn({ signal })),
     ...shared,
   });
 }

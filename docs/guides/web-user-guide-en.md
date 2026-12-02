@@ -232,13 +232,14 @@ counts, version, last updated). **New workflow** creates the smallest valid
 graph in Atlas immediately (a single `worker` node, no edges) and opens the
 editor directly — there is no local-only draft stage.
 
-**Starter workflows** offers four ready-to-use examples, each created with
-one click (**Create example**): **Daily News Brief**, **Customer Complaint
-Handler**, **Weekly Sales Report**, and **Blog Post Pipeline**. (These are
-different from Atlas's four built-in API-level templates — News Desk,
-Researcher → Writer → Reviewer, Coder → Tester → Reviewer, and
-Manager-directed loop — which remain reachable only via
-`GET /api/workflow-templates`.)
+**Starter workflows** offers two groups, each card created with one click
+(**Create example**). **Examples** are this app's own: **Daily News Brief**,
+**Customer Complaint Handler**, **Weekly Sales Report**, and **Blog Post
+Pipeline**. **From Atlas** lists Atlas's built-in templates
+(`GET /api/workflow-templates`): News Desk, Researcher → Writer → Reviewer,
+Coder → Tester → Reviewer, and the Manager-directed loop. These pick workers
+by role, and each card names the roles: Atlas creates one only once a worker
+exists for each role, and otherwise its refusal shows on that card.
 
 **Draft with AI** opens a temporary proposal dialog. Describe the workflow in
 plain language, then keep the window open while Atlas calls the configured

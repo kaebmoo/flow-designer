@@ -1006,3 +1006,24 @@ ADR 0004, verified against Atlas `163a943`.
       typecheck, scan:bundle, build, `test` (725), `test:contract` (200, 3 skipped),
       `test:e2e` (175).
 - [x] Owner confirmed the gate (2026-12-02).
+
+## Retirement follow-up F3 — Atlas workflow templates (2026-12-02)
+
+The owner chose to show Atlas's templates alongside the client examples.
+
+- [x] `/workflows` lists `GET /api/workflow-templates` under **From Atlas** beside **Examples**,
+      with loading, error and empty states; a template the editor cannot model is listed with
+      the reason and offers no create.
+- [x] Each Atlas card names the worker roles it needs, and Atlas's refusal ("role has no
+      matching worker") shows on the card that asked.
+- [x] Docs: guides EN/TH, `BACKEND_INTEGRATION.md`, the retirement record.
+- [x] Tests:
+  - [x] Unit: `tests/unit/u0-followups.test.ts` (template parsing and roles).
+  - [x] Contract: every Atlas template parses; create is refused until each role has a
+        worker, then succeeds.
+  - [x] E2E: `tests/e2e/atlas-templates.spec.ts`.
+- [x] Mutation tests: templates never offered, roles not named, card refusal hidden (each
+      turned its test red).
+- [ ] Full gate green and independent review (run with the focus and Fire-reason fixes stacked
+      on this branch).
+- [ ] Owner confirms the gate.

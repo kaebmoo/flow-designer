@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { jobDetailNeedsPolling, toJobDetailView, toTriggerEventView } from "@/lib/atlas-mappers";
 import type { AtlasJob, AtlasTriggerEvent } from "@/lib/atlas-types";
 import { describeFireOutcome, toFireOutcome } from "@/lib/trigger-fire";
+import { toAtlasTemplateView } from "@/lib/workflow-examples";
 
 describe("trigger fire outcome (F1)", () => {
   it("says a run started and links it", () => {
@@ -160,5 +161,38 @@ describe("job detail handoff and deadline (F2)", () => {
     expect(jobDetailNeedsPolling(toJobDetailView({ ...job, state: "succeeded" }), 5_000)).toBe(
       false,
     );
+  });
+});
+
+describe("Atlas workflow templates (F3)", () => {
+  it("parses a template into a creatable example and names the worker roles it needs", () => {
+    const view = toAtlasTemplateView({
+      id: "pair",
+      name: "Pair",
+      description: "Two steps",
+      graph: {
+        start: "a",
+        nodes: [
+          { id: "a", type: "worker", role: "writer", prompt: "x" },
+          { id: "b", type: "worker", role: "writer", prompt: "y" },
+        ],
+        edges: [{ from: "a", to: "b", condition: { type: "always" } }],
+      },
+      policy: { max_jobs: 2 },
+    });
+    expect("example" in view).toBe(true);
+    if (!("example" in view)) return;
+    expect(view.roles).toEqual(["writer"]);
+    expect(view.example.graph.nodes).toHaveLength(2);
+  });
+
+  it("lists a template this editor cannot model, with the reason, and never offers it", () => {
+    const view = toAtlasTemplateView({
+      id: "odd",
+      name: "Odd",
+      graph: { start: "a", nodes: [{ id: "a", type: "teleport" }], edges: [] },
+    });
+    expect("unavailable" in view && view.unavailable).toMatch(/unsupported type/);
+    expect("example" in view).toBe(false);
   });
 });

@@ -661,6 +661,15 @@ export interface AtlasMetrics {
 // Mutation-era entities (Phase 3)
 // ---------------------------------------------------------------------------
 
+/** One entry of `GET /api/workflow-templates`: Atlas's built-in starter workflows. */
+export interface AtlasWorkflowTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  graph: unknown;
+  policy?: unknown;
+}
+
 /**
  * One row of `GET /api/workflow-triggers/{id}/events`, newest first. `payload` is the fire's
  * business input and is deliberately not typed or shown.

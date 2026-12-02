@@ -377,7 +377,8 @@ Verified against Atlas `163a943`.
     its artifacts.
   - F4: a trigger's **History** lists its latest 50 events.
   - The guides' troubleshooting rows no longer call run file upload API-only.
-- F3 (Atlas's `GET /api/workflow-templates`) is a product decision and is left open.
+- F3: after the owner chose "alongside", `/workflows` offers Atlas's built-in templates next to
+  the client examples (`feat/u0-f3-atlas-templates`).
 - Seen in review (older than this work) and fixed afterwards on `fix/trigger-dialog-focus`:
   the trigger create, edit, fire and delete dialogs all dropped keyboard focus to `<body>` on
   close. Each opener is now captured and focused again from Radix's `onCloseAutoFocus`, and
@@ -386,4 +387,5 @@ Verified against Atlas `163a943`.
   in `run-actions.tsx`) likely share the defect; the delete dialogs on Users, Fleet and
   Workspaces restore focus without a fallback, so a confirmed delete still drops it to
   `<body>`; and the disabled Fire button explains itself only through `title=`.
-- **Gate:** confirmed by the owner on 2026-12-02. F3 stays open for a product decision.
+- **Gate:** confirmed by the owner on 2026-12-02 (F1, F2, F4, the lost update). F3 followed
+  separately; see its checklist section.
