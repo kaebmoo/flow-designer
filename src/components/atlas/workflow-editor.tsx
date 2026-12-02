@@ -607,9 +607,12 @@ function EditorSurface({
     if (expectedVersionOverride !== undefined) setExpectedVersion(expectedVersionOverride);
   }, [expectedVersionOverride]);
 
+  // A clean editor follows the version only while it is showing that version. Once the server
+  // moved (another tab's save), the canvas still holds the older graph, so adopting the newer
+  // version would let the next save overwrite that write without a 409.
   useEffect(() => {
-    if (!dirty) setExpectedVersion(graphVersion);
-  }, [dirty, graphVersion]);
+    if (!dirty && !serverMoved) setExpectedVersion(graphVersion);
+  }, [dirty, graphVersion, serverMoved]);
 
   useEffect(() => {
     if (saveCount === 0 || sentPayload.current === null) return;

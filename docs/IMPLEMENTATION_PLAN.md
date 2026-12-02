@@ -358,5 +358,6 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
   `CHANGELOG.md` Unreleased entry.
 - Not covered by a test: the recovery-replay code reached for real (it needs a paused failure;
   its copy is unit-tested).
-- **Gate:** confirmed by the owner on 2026-12-02. Open for the owner: the clean-editor
-  lost-update bug found in review (older than U2; not fixed here).
+- **Gate:** confirmed by the owner on 2026-12-02. The clean-editor lost-update bug found in
+  review (older than U2) was fixed afterwards on `fix/editor-stale-expected-version`, with the
+  owner's go-ahead: a clean editor no longer adopts a newer server version it is not showing.

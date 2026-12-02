@@ -478,6 +478,62 @@ test.describe("workflow editor", () => {
     await expect(page.getByRole("button", { name: "Keep local draft" })).toHaveCount(0);
   });
 
+  test("a clean editor that learns of a newer save does not adopt its version and overwrite it", async ({
+    page,
+    request,
+  }) => {
+    const seed = seedIds();
+    const id = await createWorkflow(page);
+    await page.waitForTimeout(1_100);
+
+    // Someone else changes the graph while this tab sits clean on the older version.
+    const headers = { authorization: `Bearer ${seed.adminToken}`, connection: "close" };
+    const stored = (await (
+      await request.get(`${seed.atlasOrigin}/api/workflows/${id}`, { headers })
+    ).json()) as {
+      workflow: { name: string; version: number; graph: { nodes: Array<Record<string, unknown>> } };
+    };
+    const graph = stored.workflow.graph;
+    graph.nodes = graph.nodes.map((node, index) =>
+      index === 0 ? { ...node, prompt: "Changed in another tab" } : node,
+    );
+    const moved = await request.put(`${seed.atlasOrigin}/api/workflows/${id}`, {
+      headers,
+      // A conditional save, as the editor makes: Atlas bumps the version only for these.
+      data: {
+        name: stored.workflow.name,
+        graph,
+        policy: {},
+        expected_version: stored.workflow.version,
+      },
+    });
+    expect(moved.ok()).toBeTruthy();
+
+    // This tab refetches (the hidden→visible edge TanStack listens for) and shows the banner.
+    await page.evaluate(() => {
+      const visibility = (value: string) =>
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => value,
+        });
+      visibility("hidden");
+      window.dispatchEvent(new Event("visibilitychange"));
+      visibility("visible");
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.getByTestId("workflow-server-moved")).toBeVisible({ timeout: 20_000 });
+    await expect(dirtyState(page)).toHaveText("Saved");
+
+    // A save from the stale canvas must be refused, not sent with the newer version.
+    await page.getByLabel("Workflow status").selectOption("disabled");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toContainText(/rejected.*version/i);
+    const after = (await (
+      await request.get(`${seed.atlasOrigin}/api/workflows/${id}`, { headers })
+    ).json()) as { workflow: { graph: { nodes: Array<{ prompt?: string }> } } };
+    expect(after.workflow.graph.nodes[0]?.prompt).toBe("Changed in another tab");
+  });
+
   test("running a saved workflow returns a real Atlas run id", async ({ page }) => {
     // Nothing to save: "New workflow" creates the row in Atlas, so the editor opens clean.
     await createWorkflow(page);
