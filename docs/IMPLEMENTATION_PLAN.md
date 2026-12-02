@@ -389,7 +389,7 @@ Verified against Atlas `163a943`.
 - **Gate:** confirmed by the owner on 2026-12-02 (F1, F2, F4, the lost update). F3 followed
   separately; see its checklist section.
 
-## Test-gap close-out: recovery replay and the live-spec flake (2026-12-02) — Awaiting gate
+## Test-gap close-out: recovery replay and the live-spec flake (2026-12-02) — Completed, gate confirmed
 
 Open item 4 of the governance-proof handover. Branch `test/live-hold-and-recovery-replay`, from
 `main` `a36d4d8`, verified against Atlas `163a943`. Test and fixture changes only; no product
@@ -415,3 +415,4 @@ code changed.
   on its first look, so it never proved the keepalive. Making it real would expose a possible
   up-to-0.4 s "stale" flicker: Atlas checks its 15 s heartbeat every 0.4 s, and the client's
   stale threshold is also 15 s. Not observed in one 29 s probe.
+- **Gate:** confirmed by the owner on 2026-12-02.

@@ -1101,4 +1101,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
 - [ ] Reported, not changed: the quiet-stream `not.toHaveText(/stale/)` passes on its first look.
       A real check could fail on a possible stale flicker of up to 0.4 s (Atlas's 15 s heartbeat
       is checked every 0.4 s; the client's stale threshold is also 15 s). Owner to decide.
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).
