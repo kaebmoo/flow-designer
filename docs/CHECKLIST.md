@@ -1026,7 +1026,7 @@ The owner chose to show Atlas's templates alongside the client examples.
       turned its test red).
 - [x] Full gate green and independent review, run with the a11y fixes stacked on this branch
       (see the next section).
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).
 
 ## Dialog focus fallbacks and disabled-control reasons (2026-12-02)
 
@@ -1063,4 +1063,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
 - [x] Full gate green against `163a943` (F3 and these fixes together): lint (0 errors; 12
       existing warnings), format, typecheck, scan:bundle, build, `test` (732), `test:contract`
       (201, 3 skipped), `test:e2e` (180).
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).
