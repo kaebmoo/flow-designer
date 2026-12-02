@@ -209,8 +209,14 @@ function TriggersPage() {
   // only in the top banner — the row may be scrolled far below that banner when it is pressed.
   const [pendingFire, setPendingFire] = useState<TriggerView | null>(null);
   const [historyOf, setHistoryOf] = useState<TriggerView | null>(null);
-  // Conditionally mounted with no DialogTrigger, so focus is handed back by hand on close.
+  // None of this page's dialogs has a DialogTrigger, so Radix has nothing to return focus to:
+  // each opener is captured on click and focused again on close (WCAG 2.4.3).
   const historyFocus = useReturnFocus();
+  const formFocus = useReturnFocus();
+  const deleteFocus = useReturnFocus();
+  const fireFocus = useReturnFocus();
+  // Where focus goes when the opener is gone (a deleted row, the empty state after a create).
+  const newTriggerButton = useRef<HTMLButtonElement>(null);
   const [fireOutcome, setFireOutcome] = useState<{ triggerId: string; notice: Notice } | null>(
     null,
   );
@@ -298,7 +304,14 @@ function TriggersPage() {
           </div>
         }
         actions={
-          <Button type="button" onClick={() => setEditing({ trigger: null })}>
+          <Button
+            ref={newTriggerButton}
+            type="button"
+            onClick={(event) => {
+              formFocus.capture(event.currentTarget);
+              setEditing({ trigger: null });
+            }}
+          >
             <Plus /> New trigger
           </Button>
         }
@@ -325,7 +338,14 @@ function TriggersPage() {
                 page are indistinguishable to anyone navigating by button list, and this one
                 only exists while there is nothing to list. */}
             <div className="mt-4 flex justify-center">
-              <Button type="button" size="sm" onClick={() => setEditing({ trigger: null })}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={(event) => {
+                  formFocus.capture(event.currentTarget);
+                  setEditing({ trigger: null });
+                }}
+              >
                 <Plus /> Create the first trigger
               </Button>
             </div>
@@ -488,9 +508,10 @@ function TriggersPage() {
                                   ? `Fire "${t.name}" now`
                                   : `Atlas fires ${t.typeLabel.toLowerCase()} triggers from its own events; they cannot be fired by hand.`
                               }
-                              onClick={() => {
+                              onClick={(event) => {
                                 setNotice(null);
                                 setFireOutcome(null);
+                                fireFocus.capture(event.currentTarget);
                                 setPendingFire(t);
                               }}
                               className={FIRE_BUTTON_CLASS}
@@ -517,8 +538,9 @@ function TriggersPage() {
                             <button
                               type="button"
                               title={`Edit "${t.name}"`}
-                              onClick={() => {
+                              onClick={(event) => {
                                 setNotice(null);
+                                formFocus.capture(event.currentTarget);
                                 setEditing({ trigger: t });
                               }}
                               className={ICON_BUTTON_CLASS}
@@ -529,8 +551,9 @@ function TriggersPage() {
                             <button
                               type="button"
                               title={`Delete "${t.name}"`}
-                              onClick={() => {
+                              onClick={(event) => {
                                 setNotice(null);
+                                deleteFocus.capture(event.currentTarget);
                                 setPendingDelete(t);
                               }}
                               className={`${ICON_BUTTON_CLASS} hover:border-destructive/50 hover:text-destructive`}
@@ -609,6 +632,10 @@ function TriggersPage() {
             setEditing(null);
             setNotice(saved);
           }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            formFocus.restore(newTriggerButton.current);
+          }}
         />
       ) : null}
 
@@ -621,7 +648,14 @@ function TriggersPage() {
           setPendingDelete(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          // Radix would focus its (absent) trigger; hand focus to the row's Delete button, or to
+          // "New trigger" once a successful delete has removed that row.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            deleteFocus.restore(newTriggerButton.current);
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this trigger?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -666,9 +700,10 @@ function TriggersPage() {
       {historyOf ? (
         <TriggerHistoryDialog
           trigger={historyOf}
-          onClose={() => {
-            setHistoryOf(null);
-            historyFocus.restore();
+          onClose={() => setHistoryOf(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            historyFocus.restore(newTriggerButton.current);
           }}
         />
       ) : null}
@@ -682,7 +717,12 @@ function TriggersPage() {
           setPendingFire(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            fireFocus.restore(newTriggerButton.current);
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Fire this trigger now?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -937,12 +977,14 @@ function TriggerFormDialog({
   workflowsUnavailable,
   onClose,
   onSaved,
+  onCloseAutoFocus,
 }: {
   trigger: TriggerView | null;
   workflows: WorkflowView[];
   workflowsUnavailable: boolean;
   onClose: () => void;
   onSaved: (notice: Notice) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const isCreate = trigger === null;
   const [draft, setDraft] = useState<TriggerDraft>(() => initialDraft(trigger));
@@ -1042,7 +1084,10 @@ function TriggerFormDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+      <DialogContent
+        className="max-h-[85vh] max-w-xl overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>{isCreate ? "New trigger" : "Edit trigger"}</DialogTitle>
           <DialogDescription>
@@ -1474,11 +1519,19 @@ function TriggerConfigFields({
  * One trigger's latest fires, newest first (retirement follow-up F4), from
  * `GET /api/workflow-triggers/{id}/events`. The fire payload is business input and stays out.
  */
-function TriggerHistoryDialog({ trigger, onClose }: { trigger: TriggerView; onClose: () => void }) {
+function TriggerHistoryDialog({
+  trigger,
+  onClose,
+  onCloseAutoFocus,
+}: {
+  trigger: TriggerView;
+  onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
+}) {
   const events = useQuery(triggerEventsQuery(trigger.id));
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Fire history of &ldquo;{trigger.name}&rdquo;</DialogTitle>
           <DialogDescription>

@@ -117,3 +117,56 @@ test("a fire says whether a run started, and the trigger's history shows each fi
     }
   }
 });
+
+test("every trigger dialog hands focus back to the control that opened it", async ({ page }) => {
+  const name = `Focus ${Date.now()}`;
+  const workflowId = await triggeredWorkflow(name, "draft");
+  try {
+    await signIn(page);
+    await page.goto("/triggers?limit=500");
+    await page.locator('[data-hydrated="true"]').waitFor({ state: "attached" });
+    const row = page.getByRole("row").filter({ hasText: name });
+
+    // Closed with Escape (create, edit, history) or with the dialog's own cancel button (fire,
+    // delete), every opener gets focus back instead of the page's <body>.
+    for (const [label, opener] of [
+      ["Edit", row.getByRole("button", { name: "Edit" })],
+      ["History", row.getByRole("button", { name: "History" })],
+      ["New trigger", page.getByRole("button", { name: "New trigger" })],
+    ] as const) {
+      await opener.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(opener, `${label} gets focus back`).toBeFocused();
+    }
+    for (const [label, opener, cancel] of [
+      ["Fire", row.getByRole("button", { name: "Fire" }), "Cancel"],
+      ["Delete", row.getByRole("button", { name: "Delete" }), "Keep it"],
+    ] as const) {
+      await opener.click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: cancel }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener, `${label} gets focus back`).toBeFocused();
+    }
+
+    // Saving closes the form as well: focus goes back to the Edit button.
+    const edit = row.getByRole("button", { name: "Edit" });
+    await edit.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save trigger" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(edit, "Edit gets focus back after a save").toBeFocused();
+
+    // A confirmed delete removes the row and its button, so focus goes to "New trigger".
+    await row.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete trigger" }).click();
+    await expect(row).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "New trigger" }),
+      "New trigger takes focus when the opener is gone",
+    ).toBeFocused();
+  } finally {
+    await atlas("DELETE", `/api/workflows/${workflowId}`).catch(() => undefined);
+  }
+});

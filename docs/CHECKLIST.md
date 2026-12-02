@@ -989,3 +989,20 @@ ADR 0004, verified against Atlas `163a943`.
   - pass 3: 1 low (the handoff polling bound used Atlas's clock; it now uses the browser's)
   - all fixed
 - [x] Owner confirmed the gate (2026-12-02).
+
+## Trigger dialogs return focus (2026-12-02)
+
+- [x] Create, edit, fire, delete and history dialogs on `/triggers` hand focus back to the
+      control that opened them (WCAG 2.4.3), from Radix's `onCloseAutoFocus`, or to "New
+      trigger" when that control left the page. A probe showed all four older dialogs dropped
+      focus to `<body>`; the cause is the missing `DialogTrigger`, mounted or not.
+- [x] E2E: `tests/e2e/trigger-followups.spec.ts` "every trigger dialog hands focus back to the
+      control that opened it".
+- [x] E2E covers Escape, cancel, a saved edit and a confirmed delete (the fallback).
+- [x] Mutation tests: form, history, delete and fire focus not restored, and no fallback for a
+      removed opener (each turned the e2e red).
+- [x] Independent review: two passes (1 medium and 3 low, then one doc note), all addressed.
+- [x] Full gate green against `163a943`: lint (0 errors; 12 existing warnings), format,
+      typecheck, scan:bundle, build, `test` (725), `test:contract` (200, 3 skipped),
+      `test:e2e` (175).
+- [ ] Owner confirms the gate.
