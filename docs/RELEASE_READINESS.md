@@ -131,6 +131,13 @@ server.
 | Same-origin CSV exports              | Pass   | audit and usage CSV through the public origin; correct filename/content type                    |
 | Same-origin SSE                      | Pass   | terminal job event stream through the public origin with `after=0` and `event: close`           |
 
+> **Note (2026-12-02):** the "Slow worker" row cites a 25 s silent-worker browser test that
+> showed "stale", and the "Stream disconnect/reconnect" row relies on its recovery. That test no
+> longer exists in that form. Since the 2026-12-02 change to `IDLE_STALE_MS` the stale threshold
+> is 30 s, so the browser case now holds a quiet job for 35 s and asserts the pill never shows
+> "stale" (`tests/e2e/zz-live.spec.ts`, quiet stream). The stale display, its recovery and the
+> 45 s watchdog reconnect are unit-tested in `tests/stream/job-stream.test.ts`.
+
 ## Deployment and security matrix
 
 | Concern             | Code/test state                                                                                                                | Deployment state                                                                     | Gate                                         |

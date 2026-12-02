@@ -224,8 +224,13 @@ export const DEFAULT_BACKOFF: JobStreamBackoff = {
   maxAttempts: 6,
 };
 
-/** Silence on an open connection before it is *displayed* as stale. */
-export const IDLE_STALE_MS = 15_000;
+/**
+ * Silence on an open connection before it is *displayed* as stale. Two Atlas heartbeats: Atlas
+ * checks its 15 s keepalive on a 0.4 s loop, so keepalives land just over 15 s apart, and a
+ * threshold of exactly 15 s flashed "stale" on a healthy quiet stream (caught by zz-live's
+ * quiet-stream case). Below the reconnect.
+ */
+export const IDLE_STALE_MS = 30_000;
 /** Silence before the transport assumes a dead proxy hop and reconnects. */
 export const IDLE_RECONNECT_MS = 45_000;
 

@@ -350,7 +350,9 @@ describe("JobEventStream", () => {
     await flush();
     expect(r.snapshot().phase.phase).toBe("streaming");
 
-    await r.clock.advance(15_000);
+    await r.clock.advance(29_999);
+    expect(r.snapshot().phase.phase).toBe("streaming");
+    await r.clock.advance(1);
     expect(r.snapshot().phase.phase).toBe("stale");
 
     // Idle is transport display only — a frame flips it straight back, no reconnect needed.
@@ -367,12 +369,16 @@ describe("JobEventStream", () => {
     r.transport.latest().push(": keepalive\n\n");
     await flush();
 
-    await r.clock.advance(14_999);
-    expect(r.snapshot().phase.phase).toBe("streaming");
-    r.transport.latest().push(": keepalive\n\n");
-    await flush();
-    await r.clock.advance(14_999);
-    expect(r.snapshot().phase.phase).toBe("streaming");
+    // Atlas's keepalives land just over 15 s apart (a 15 s heartbeat checked on a 0.4 s loop), so
+    // the stale threshold must tolerate a late one, not sit at exactly 15 s. 46 s of keepalives
+    // also outlast the 45 s reconnect watchdog without a reconnect.
+    for (let beat = 0; beat < 3; beat += 1) {
+      await r.clock.advance(15_400);
+      expect(r.snapshot().phase.phase).toBe("streaming");
+      r.transport.latest().push(": keepalive\n\n");
+      await flush();
+    }
+    expect(r.transport.urls).toHaveLength(1);
     expect(r.snapshot().events).toHaveLength(0);
     r.stream.stop();
   });

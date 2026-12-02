@@ -365,7 +365,7 @@ unless marked contract/browser (real Atlas, no mock SSE server):
 - terminal close — unit ("treats event: close as terminal…"), contract (close frame shape, `id = last_seq + 1`, `{state}`, stream EOF after close)
 - EOF without close → reconnect — unit; contract resumes a live mid-run stream with `after` and receives no duplicates
 - bounded exponential backoff and retry limit — unit ("backs off exponentially with a bound, then stops with a working manual Retry")
-- idle stream / stale state — unit (stale display, watchdog reconnect), browser ("a silent stream is shown stale, not terminal, and recovers" — 25s genuinely silent worker)
+- idle stream / stale state — unit (stale display, watchdog reconnect), browser ("a silent stream is shown stale, not terminal, and recovers" — 25s genuinely silent worker). Superseded on 2026-12-02: the stale threshold is now 30 s, and the browser case asserts a 35 s quiet stream never shows stale (see "Stream stale threshold" below)
 - 401 mid-stream — unit ("stops on a 401 without reconnecting…"; the existing three 401 guard layers are untouched — the stream only triggers a read whose 401 the guards already own)
 - 403 stream refusal — unit (stops immediately and surfaces access denied rather than retrying a permanent authorization failure as a disconnect)
 - terminal then no reconnect — unit (close arms no timer; 5 minutes of fake time produce no request)
@@ -1098,7 +1098,37 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - `test` (732)
   - `test:contract` (202, 3 skipped)
   - `test:e2e` (180, in 4.9 min, one pass, no re-run)
-- [ ] Reported, not changed: the quiet-stream `not.toHaveText(/stale/)` passes on its first look.
-      A real check could fail on a possible stale flicker of up to 0.4 s (Atlas's 15 s heartbeat
-      is checked every 0.4 s; the client's stale threshold is also 15 s). Owner to decide.
+- [x] Reported, not changed here: the quiet-stream `not.toHaveText(/stale/)` passes on its first
+      look. A real check could fail on a possible stale flicker of up to 0.4 s (Atlas's 15 s
+      heartbeat is checked every 0.4 s; the client's stale threshold is also 15 s). The owner
+      chose 30 s; fixed on `fix/stream-stale-threshold` (see "Stream stale threshold" below).
 - [x] Owner confirmed the gate (2026-12-02).
+
+## Stream stale threshold (2026-12-02)
+
+- [x] `IDLE_STALE_MS` is 30 s (the owner's choice: two Atlas heartbeats, below the 45 s
+      reconnect).
+- [x] `tests/e2e/zz-live.spec.ts` quiet stream: a 35 s quiet job never shows "stale", watched by
+      a `MutationObserver`, so a brief flash counts.
+- [x] `tests/stream/job-stream.test.ts`: stale at exactly 30 s, not at 29.999 s; keepalives
+      15.4 s apart keep the stream live and never reconnect.
+- [x] Mutation tests (each turned a test red):
+  - threshold back to 15 s: two stream unit tests, and the e2e in 2 of 2 runs
+  - keepalive bytes not re-arming the watchdog: the stream unit test and the e2e
+  - activity not re-arming the reconnect timer: the stream unit test
+- [x] Independent review until clean:
+  - pass 1: 1 medium (dated docs still citing a 25 s "stale" browser test; a note added to
+    each) and 5 low, all addressed
+  - pass 2: 1 medium and 4 low, all in the close-out docs, all fixed
+  - pass 3: clean (two cosmetic nits, fixed)
+- [x] Full gate green against `163a943`:
+  - `lint` (0 errors; 12 existing warnings)
+  - `format:check`, `typecheck`, `scan:bundle`, `build`
+  - `test` (732)
+  - `test:contract` (202, 3 skipped)
+  - `test:stream` (27)
+  - `test:e2e` (180, in 6.4 min)
+  - While or after the e2e ran, three comment edits (`job-stream.ts`, the stream test, the
+    `zz-live` header), the stream test's reconnect assertion and docs landed. Lint, typecheck,
+    unit, stream, scan, build and format were re-run on the final tree.
+- [ ] Owner confirms the gate.

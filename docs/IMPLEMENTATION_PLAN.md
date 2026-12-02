@@ -414,5 +414,22 @@ code changed.
 - Not changed, reported to the owner: the quiet-stream case's `not.toHaveText(/stale/)` passes
   on its first look, so it never proved the keepalive. Making it real would expose a possible
   up-to-0.4 s "stale" flicker: Atlas checks its 15 s heartbeat every 0.4 s, and the client's
-  stale threshold is also 15 s. Not observed in one 29 s probe.
+  stale threshold is also 15 s. Not observed in one 29 s probe. Fixed afterwards on
+  `fix/stream-stale-threshold` at the owner's request, where a real check did observe it.
 - **Gate:** confirmed by the owner on 2026-12-02.
+
+## Stream stale threshold (2026-12-02) — Awaiting gate
+
+The owner asked for a 30 s stale threshold (two Atlas heartbeats, below the 45 s reconnect).
+Branch `fix/stream-stale-threshold`, from `main` `79733a9`, verified against Atlas `163a943`.
+
+- `IDLE_STALE_MS` goes from 15 s to 30 s. Atlas checks its 15 s heartbeat on a 0.4 s loop, so
+  keepalives land just over 15 s apart; at exactly 15 s the pill flashed "stale" on a healthy
+  quiet stream, and because the pill is `role="status"` a screen reader would announce it.
+- The quiet-stream e2e is now a real check. It holds the job for 35 s, records every text the
+  pill shows with a `MutationObserver`, and asserts none was "stale". With the old 15 s
+  threshold it failed 2 of 2 runs, so the flash was real, not theoretical.
+- The stream unit test now feeds keepalives 15.4 s apart and expects no stale and no reconnect.
+- Docs: `BACKEND_INTEGRATION.md` states both thresholds and corrects the keepalive wording (it
+  is sent about every 15 s, events or not). The dated `RELEASE_READINESS.md` and the Phase 4
+  checklist row about a 25 s "stale" browser test gain a note instead of being rewritten.

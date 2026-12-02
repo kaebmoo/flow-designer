@@ -9,7 +9,8 @@
  *
  * Nothing here simulates node state and nothing sleeps a fixed interval to "let it happen":
  * every assertion is a condition poll with a bounded deadline (Playwright's `expect` retries),
- * and what it polls for is Atlas state as the UI renders it.
+ * and what it polls for is Atlas state as the UI renders it. The two fixed waits are observation
+ * windows for something that must NOT happen (a stale pill, a refetch loop).
  *
  * A case that must see the job running holds the stub (`hold`) and ends it with `releaseHeld()`.
  * A timed stream raced the page load and flaked: the job could finish before a slow page saw it
@@ -232,19 +233,32 @@ test.describe("live run detail", () => {
     page,
     request,
   }) => {
-    // One quick frame, then 20 s without a domain event. Atlas sends a 15 s comment keepalive,
-    // so transport health must stay live even though the timeline remains unchanged. 20 s, not
-    // more: Atlas fails a worker stream that is silent for 30 s (`ATLAS_LIMITATIONS.md`).
-    const runId = await startStubRun(request, "stub:count=1;interval=0;stall=20000");
+    test.setTimeout(120_000);
+    // One quick frame, then no domain event until released. Atlas sends a 15 s comment
+    // keepalive, so transport health must stay live even though the timeline remains unchanged.
+    const runId = await startStubRun(request, "stub:count=1;interval=0;hold");
     await openRun(page, runId);
     await expect(canvasNode(page, "running")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("stream-status")).toHaveText(/streaming/, { timeout: 15_000 });
 
-    // The idle watchdog is transport-only, and the keepalive resets it before the 15 s stale
-    // threshold. The node — Atlas's record — stays running throughout.
-    await expect(page.getByTestId("stream-status")).not.toHaveText(/stale/, { timeout: 22_000 });
+    // Every status the pill shows, however briefly, for longer than the 30 s stale threshold.
+    // `not.toHaveText(/stale/)` would pass on its first look and prove nothing.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { pillSeen: string[] }).pillSeen = seen;
+      new MutationObserver(() => {
+        const text = document.querySelector('[data-testid="stream-status"]')?.textContent ?? "";
+        if (seen.at(-1) !== text) seen.push(text);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.waitForTimeout(35_000);
+    const seen = await page.evaluate(() => (window as unknown as { pillSeen: string[] }).pillSeen);
+    expect(seen.filter((text) => /stale/.test(text))).toEqual([]);
+    // The node — Atlas's record — stays running throughout.
     await expect(canvasNode(page, "running")).toBeVisible();
 
     // When the worker finally answers, the run completes for real.
+    await releaseHeld();
     await expect(canvasNode(page, "succeeded")).toBeVisible({ timeout: 45_000 });
   });
 

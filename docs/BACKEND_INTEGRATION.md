@@ -370,8 +370,12 @@ functions byte-identical to `bc49652`).
 - **Normal end:** an explicit `event: close` with `data: { "state": <succeeded|failed|cancelled|missing> }` at `seq = last+1` once the job is terminal. Treat `close` as the terminal marker (`missing` = job row absent).
 - **Disconnect:** EOF **without** a `close` frame is a mid-stream disconnect — reconnect with `after=<last seq>` and bounded exponential backoff.
 - **Transport controls:** Atlas sends `retry: 3000` when the connection opens and an
-  unsequenced `: keepalive` comment every 15 seconds while a non-terminal job is quiet. A
-  keepalive proves transport activity but is not a timeline event and never advances `seq`.
+  unsequenced `: keepalive` comment about every 15 seconds while the job is not terminal, whether
+  or not events are flowing. A keepalive proves transport activity but is not a timeline event
+  and never advances `seq`. Atlas checks the heartbeat on its 0.4 s poll loop, so keepalives land
+  just over 15 s apart.
+  flow-designer shows a stream as stale after 30 s without a byte (two heartbeats) and
+  reconnects after 45 s (`IDLE_STALE_MS`, `IDLE_RECONNECT_MS` in `src/lib/job-stream.ts`).
 - **Auth:** Atlas accepts the bearer as an `Authorization` header **or** a `?token=<token>` query param on GET `/events` paths (its `queryToken` scheme, for browser `EventSource`). flow-designer does **not** use the query-token path from the browser — the Atlas bearer never leaves the server. Stream through a same-origin server transport that adds the `Authorization` header server-side. The events route requires only the `read` permission, so any authenticated role can stream.
 - **Run-level:** there is no unified live run stream. Persisted run history is cursor-paged by
   `after`/`next_after`/`has_more`; `GET /api/workflow-runs/{run_id}` returns
