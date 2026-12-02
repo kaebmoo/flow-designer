@@ -1,0 +1,164 @@
+/**
+ * Retirement follow-ups F1, F2 and F4: what a trigger fire did, a trigger's fire history, and
+ * the job detail's handoff and callback deadline.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { jobDetailNeedsPolling, toJobDetailView, toTriggerEventView } from "@/lib/atlas-mappers";
+import type { AtlasJob, AtlasTriggerEvent } from "@/lib/atlas-types";
+import { describeFireOutcome, toFireOutcome } from "@/lib/trigger-fire";
+
+describe("trigger fire outcome (F1)", () => {
+  it("says a run started and links it", () => {
+    const outcome = toFireOutcome({
+      trigger: { id: "trg_1" },
+      event: { id: "evt_1", state: "started", error: null },
+      run: { id: "wfr_1" },
+    });
+    expect(outcome).toEqual({ runId: "wfr_1", eventState: "started", eventError: null });
+    expect(describeFireOutcome(outcome, "Nightly")).toMatchObject({
+      tone: "success",
+      title: "Run started",
+      runId: "wfr_1",
+    });
+  });
+
+  it("names a refused start with the same copy a direct start gets", () => {
+    const draft = describeFireOutcome(
+      toFireOutcome({
+        event: {
+          state: "failed",
+          error: "workflow_not_runnable: draft_requires_test_mode (status: draft)",
+        },
+        run: null,
+      }),
+      "Nightly",
+    );
+    expect(draft).toMatchObject({ tone: "warning", title: "No run started", runId: null });
+    expect(draft.description).toMatch(/This workflow is Draft/);
+
+    const disabled = describeFireOutcome(
+      toFireOutcome({
+        event: {
+          state: "failed",
+          error: "workflow_not_runnable: workflow_disabled (status: disabled)",
+        },
+        run: null,
+      }),
+      "Nightly",
+    );
+    expect(disabled.description).toMatch(/This workflow is Disabled/);
+  });
+
+  it("explains an ignored fire and passes any other error through", () => {
+    const ignored = (error: string) =>
+      describeFireOutcome(toFireOutcome({ event: { state: "ignored", error }, run: null }), "T");
+    expect(ignored("trigger disabled").description).toMatch(/trigger is disabled/);
+    expect(ignored("duplicate dedupe_key").description).toMatch(/same dedupe key/);
+    expect(
+      describeFireOutcome(
+        toFireOutcome({ event: { state: "failed", error: "boom" }, run: null }),
+        "T",
+      ).description,
+    ).toBe("Atlas recorded the fire as failed: boom");
+    expect(describeFireOutcome(toFireOutcome({}), "T").title).toBe("No run started");
+  });
+});
+
+describe("trigger fire history (F4)", () => {
+  it("maps state, run and error, and leaves the payload out", () => {
+    const event: AtlasTriggerEvent & { payload: unknown } = {
+      id: "evt_1",
+      trigger_id: "trg_1",
+      run_id: "wfr_1",
+      state: "started",
+      error: null,
+      dedupe_key: null,
+      created_at: "2026-12-02T01:02:03Z",
+      payload: { secret: "business input" },
+    };
+    const view = toTriggerEventView(event);
+    expect(view).toMatchObject({ id: "evt_1", runId: "wfr_1", error: null });
+    expect(view.state.label).toBe("started");
+    expect(JSON.stringify(view)).not.toContain("business input");
+  });
+});
+
+describe("job detail handoff and deadline (F2)", () => {
+  const job: AtlasJob = {
+    id: "job_1",
+    conversation_id: null,
+    worker_id: "wrk_1",
+    workspace_id: null,
+    parent_job_id: null,
+    state: "running",
+    prompt: "p",
+    model: "",
+    route_reason: "",
+    thclaws_session_id: null,
+    assistant_text: "",
+    error: null,
+    cancel_requested: 0,
+    execution: "stream",
+    callback_deadline_at: null,
+    created_at: "2026-12-02T00:00:00Z",
+    started_at: null,
+    finished_at: null,
+    updated_at: "2026-12-02T00:00:00Z",
+    collect_files: [],
+  };
+
+  it("has no handoff or deadline when Atlas sets none", () => {
+    const view = toJobDetailView({ ...job, handoff_worker_id: null, handoff_prompt: "" });
+    expect(view.handoff).toBeNull();
+    expect(view.callbackDeadline).toBeNull();
+    expect(view.parentJobId).toBeNull();
+  });
+
+  it("shows the handoff target, follow-up job and error, and a callback deadline", () => {
+    const view = toJobDetailView({
+      ...job,
+      execution: "callback",
+      callback_deadline_at: "2026-12-02T01:00:00Z",
+      parent_job_id: "job_0",
+      handoff_worker_id: "wrk_2",
+      handoff_workspace_id: null,
+      handoff_job_id: "job_2",
+      handoff_error: "worker_gate_required",
+    });
+    expect(view.handoff).toEqual({
+      workerId: "wrk_2",
+      workspaceId: null,
+      jobId: "job_2",
+      error: "worker_gate_required",
+    });
+    expect(view.callbackDeadline).not.toBeNull();
+    expect(view.parentJobId).toBe("job_0");
+  });
+
+  it("keeps polling a succeeded job until Atlas resolves its handoff, within a bound", () => {
+    const withHandoff = (state: string, jobId: string | null, error: string | null) =>
+      toJobDetailView({
+        ...job,
+        state,
+        handoff_worker_id: "wrk_2",
+        handoff_job_id: jobId,
+        handoff_error: error,
+      });
+    expect(jobDetailNeedsPolling(withHandoff("running", null, null), 600_000)).toBe(true);
+    expect(jobDetailNeedsPolling(withHandoff("succeeded", null, null), 5_000)).toBe(true);
+    expect(jobDetailNeedsPolling(withHandoff("succeeded", "job_2", null), 5_000)).toBe(false);
+    expect(jobDetailNeedsPolling(withHandoff("succeeded", null, "handoff skipped"), 5_000)).toBe(
+      false,
+    );
+    // Atlas's crash window can leave a handoff unresolved for good: stop after the bound,
+    // measured from when this page first saw the success.
+    expect(jobDetailNeedsPolling(withHandoff("succeeded", null, null), 61_000)).toBe(false);
+    // A job that did not succeed never hands off, so there is nothing to wait for.
+    expect(jobDetailNeedsPolling(withHandoff("failed", null, null), 5_000)).toBe(false);
+    expect(jobDetailNeedsPolling(toJobDetailView({ ...job, state: "succeeded" }), 5_000)).toBe(
+      false,
+    );
+  });
+});

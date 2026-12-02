@@ -48,6 +48,7 @@ import type {
   AtlasWorkflowInterface,
   AtlasWorkflowRun,
   AtlasWorkflowRunDetail,
+  AtlasTriggerEvent,
   AtlasWorkflowTrigger,
   AtlasWorkspaceListRow,
 } from "./atlas-types";
@@ -979,6 +980,36 @@ export function toJobListView(job: AtlasJobListRow): JobView {
 export interface JobDetailView extends JobView {
   assistantText: string;
   collectFiles: string[];
+  parentJobId: string | null;
+  /** A callback job's deadline, after which Atlas fails it if no callback arrived. */
+  callbackDeadline: string | null;
+  /** The handoff Atlas runs after this job, or null when none is configured. */
+  handoff: {
+    workerId: string | null;
+    workspaceId: string | null;
+    jobId: string | null;
+    error: string | null;
+  } | null;
+}
+
+/** How long after success the job detail waits for Atlas to record the handoff. */
+export const HANDOFF_SETTLE_MS = 60_000;
+
+/**
+ * Whether the job detail should keep polling: while Atlas reports the job live, and for a
+ * bounded time after it succeeds until Atlas resolves its handoff. Atlas writes the follow-up
+ * job, or why there is none, just after the terminal state, so the last state event can land
+ * before it. The bound covers Atlas's documented crash window between the two, after which a
+ * stream job's handoff never resolves. `msSinceSucceeded` is measured on the browser's own
+ * clock from when the page first saw the success, so clock skew with Atlas cannot shorten or
+ * stretch it.
+ */
+export function jobDetailNeedsPolling(job: JobDetailView, msSinceSucceeded: number): boolean {
+  if (!["succeeded", "failed", "cancelled"].includes(job.state.label)) return true;
+  if (job.state.label !== "succeeded" || !job.handoff || job.handoff.jobId || job.handoff.error) {
+    return false;
+  }
+  return msSinceSucceeded < HANDOFF_SETTLE_MS;
 }
 
 /**
@@ -994,6 +1025,19 @@ export function toJobDetailView(job: AtlasJob): JobDetailView {
     workspaceKey: null,
     assistantText: job.assistant_text,
     collectFiles: job.collect_files ?? [],
+    parentJobId: job.parent_job_id ?? null,
+    callbackDeadline: job.callback_deadline_at
+      ? formatAtlasTimestamp(job.callback_deadline_at)
+      : null,
+    handoff:
+      job.handoff_worker_id || job.handoff_workspace_id
+        ? {
+            workerId: job.handoff_worker_id ?? null,
+            workspaceId: job.handoff_workspace_id ?? null,
+            jobId: job.handoff_job_id ?? null,
+            error: job.handoff_error ?? null,
+          }
+        : null,
   };
 }
 
@@ -1243,6 +1287,24 @@ function describeTriggerConfig(type: string, config: JsonObject): string {
     default:
       return "Fired by hand";
   }
+}
+
+export interface TriggerEventView {
+  id: string;
+  state: StatusView;
+  runId: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export function toTriggerEventView(event: AtlasTriggerEvent): TriggerEventView {
+  return {
+    id: event.id,
+    state: toStatusView(event.state),
+    runId: event.run_id ?? null,
+    error: event.error ?? null,
+    createdAt: formatAtlasTimestamp(event.created_at),
+  };
 }
 
 export function toTriggerView(trigger: AtlasWorkflowTrigger): TriggerView {

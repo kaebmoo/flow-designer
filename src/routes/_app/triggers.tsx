@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  History,
   Loader2,
   Pencil,
   Play,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { DataTable, EmptyHint, PageHeader, StatusPill } from "@/components/atlas/page";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { Button } from "@/components/ui/button";
 import { AtlasErrorState, LoadingState } from "@/components/atlas/states";
 import { WindowNotice } from "@/components/atlas/window";
@@ -55,7 +57,14 @@ import {
   useUpdateTrigger,
   type AtlasMutationError,
 } from "@/lib/atlas-mutations";
-import { triggersQuery, workflowsQuery, workersQuery } from "@/lib/atlas-queries";
+import {
+  TRIGGER_HISTORY_LIMIT,
+  triggerEventsQuery,
+  triggersQuery,
+  workflowsQuery,
+  workersQuery,
+} from "@/lib/atlas-queries";
+import { describeFireOutcome } from "@/lib/trigger-fire";
 import { ATLAS_LIMIT_OPTIONS, parseLimitSearch, parseStringSearch } from "@/lib/atlas-search";
 
 export const Route = createFileRoute("/_app/triggers")({
@@ -119,9 +128,11 @@ const TRIGGER_TYPE_LABELS: Record<string, string> = {
 };
 
 interface Notice {
-  tone: "success" | "error";
+  tone: "success" | "warning" | "error";
   title: string;
   description: string;
+  /** A run the notice can link to. */
+  runId?: string | null;
 }
 
 /**
@@ -197,6 +208,9 @@ function TriggersPage() {
   // Fire is confirmed before it runs, and its result is shown inline on the fired row rather than
   // only in the top banner — the row may be scrolled far below that banner when it is pressed.
   const [pendingFire, setPendingFire] = useState<TriggerView | null>(null);
+  const [historyOf, setHistoryOf] = useState<TriggerView | null>(null);
+  // Conditionally mounted with no DialogTrigger, so focus is handed back by hand on close.
+  const historyFocus = useReturnFocus();
   const [fireOutcome, setFireOutcome] = useState<{ triggerId: string; notice: Notice } | null>(
     null,
   );
@@ -490,6 +504,18 @@ function TriggersPage() {
                             </button>
                             <button
                               type="button"
+                              title={`Fire history of "${t.name}"`}
+                              onClick={(event) => {
+                                historyFocus.capture(event.currentTarget);
+                                setHistoryOf(t);
+                              }}
+                              className={ICON_BUTTON_CLASS}
+                            >
+                              <History className="size-3" />
+                              <span className="sr-only">History</span>
+                            </button>
+                            <button
+                              type="button"
                               title={`Edit "${t.name}"`}
                               onClick={() => {
                                 setNotice(null);
@@ -515,17 +541,19 @@ function TriggersPage() {
                           </div>
                           {outcome ? (
                             <div
-                              role={outcome.tone === "error" ? "alert" : "status"}
+                              role={outcome.tone === "success" ? "status" : "alert"}
                               className={`flex max-w-[18rem] items-start gap-1.5 text-left text-[10px] leading-relaxed ${
                                 outcome.tone === "error"
                                   ? "text-destructive"
-                                  : "text-[var(--color-success)]"
+                                  : outcome.tone === "warning"
+                                    ? "text-foreground"
+                                    : "text-[var(--color-success)]"
                               }`}
                             >
-                              {outcome.tone === "error" ? (
+                              {outcome.tone !== "success" ? (
                                 <AlertTriangle
                                   aria-hidden="true"
-                                  className="mt-0.5 size-3 shrink-0"
+                                  className={`mt-0.5 size-3 shrink-0 ${outcome.tone === "warning" ? "text-warning" : ""}`}
                                 />
                               ) : (
                                 <CheckCircle2
@@ -536,6 +564,18 @@ function TriggersPage() {
                               <span>
                                 <span className="font-semibold">{outcome.title}.</span>{" "}
                                 {outcome.description}
+                                {outcome.runId ? (
+                                  <>
+                                    {" "}
+                                    <Link
+                                      to="/runs/$id"
+                                      params={{ id: outcome.runId }}
+                                      className="underline underline-offset-2"
+                                    >
+                                      Open run
+                                    </Link>
+                                  </>
+                                ) : null}
                               </span>
                             </div>
                           ) : null}
@@ -623,6 +663,16 @@ function TriggersPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {historyOf ? (
+        <TriggerHistoryDialog
+          trigger={historyOf}
+          onClose={() => {
+            setHistoryOf(null);
+            historyFocus.restore();
+          }}
+        />
+      ) : null}
+
       <AlertDialog
         open={pendingFire !== null}
         onOpenChange={(open) => {
@@ -654,15 +704,11 @@ function TriggersPage() {
                 fire.mutate(
                   { triggerId: target.id },
                   {
-                    onSuccess: () => {
+                    onSuccess: (outcome) => {
                       setPendingFire(null);
                       setFireOutcome({
                         triggerId: target.id,
-                        notice: {
-                          tone: "success",
-                          title: "Fire accepted",
-                          description: `Atlas accepted the fire request for "${target.name}". The last-event column shows whether the run actually started.`,
-                        },
+                        notice: describeFireOutcome(outcome, target.name),
                       });
                     },
                     onError: (error) => {
@@ -1422,4 +1468,90 @@ function TriggerConfigFields({
         </p>
       );
   }
+}
+
+/**
+ * One trigger's latest fires, newest first (retirement follow-up F4), from
+ * `GET /api/workflow-triggers/{id}/events`. The fire payload is business input and stays out.
+ */
+function TriggerHistoryDialog({ trigger, onClose }: { trigger: TriggerView; onClose: () => void }) {
+  const events = useQuery(triggerEventsQuery(trigger.id));
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Fire history of &ldquo;{trigger.name}&rdquo;</DialogTitle>
+          <DialogDescription>
+            The latest {TRIGGER_HISTORY_LIMIT} events Atlas recorded for this trigger, newest first.
+            Each fire is recorded as <code>received</code>, then <code>started</code> (with its run)
+            or <code>failed</code>; a fire Atlas did not act on is <code>ignored</code>. The payload
+            each fire carried is not shown.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[60vh] overflow-auto">
+          {events.isPending ? (
+            <LoadingState label="Loading fire history" />
+          ) : events.isError ? (
+            <AtlasErrorState
+              error={toClientAtlasError(events.error)}
+              onRetry={() => void events.refetch()}
+            />
+          ) : events.data.length === 0 ? (
+            <EmptyHint>Atlas has recorded no fire for this trigger.</EmptyHint>
+          ) : (
+            <DataTable
+              rows={events.data}
+              rowKey={(event) => event.id}
+              columns={[
+                {
+                  key: "createdAt",
+                  header: "When",
+                  render: (event) => (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {event.createdAt}
+                    </span>
+                  ),
+                },
+                {
+                  key: "state",
+                  header: "State",
+                  render: (event) => (
+                    <StatusPill tone={event.state.tone}>{event.state.label}</StatusPill>
+                  ),
+                },
+                {
+                  key: "run",
+                  header: "Run",
+                  render: (event) =>
+                    event.runId ? (
+                      <Link
+                        to="/runs/$id"
+                        params={{ id: event.runId }}
+                        className="font-mono text-xs text-primary underline-offset-2 hover:underline"
+                      >
+                        {event.runId}
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-xs text-muted-foreground">no run</span>
+                    ),
+                },
+                {
+                  key: "error",
+                  header: "Error",
+                  render: (event) =>
+                    event.error ? (
+                      <span className="break-words font-mono text-[11px] text-destructive">
+                        {event.error}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-xs text-muted-foreground">—</span>
+                    ),
+                },
+              ]}
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }

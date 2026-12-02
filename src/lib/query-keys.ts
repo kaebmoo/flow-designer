@@ -83,6 +83,8 @@ export const queryKeys = {
   triggers: () => ["atlas", "triggers"] as const,
   triggerList: (params: { limit: number; workflowDefinitionId?: string }) =>
     ["atlas", "triggers", "list", params] as const,
+  /** Under `triggers`, so a fire, edit or delete refreshes an open history too. */
+  triggerEvents: (triggerId: string) => ["atlas", "triggers", "events", triggerId] as const,
 
   /**
    * Phase 5 families.

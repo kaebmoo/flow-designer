@@ -654,3 +654,16 @@ export class JobEventStream {
     }
   }
 }
+
+/**
+ * Event types that mean Atlas state moved, so the persisted view should be refetched.
+ * Text/thinking frames are excluded: they change the log, not the job.
+ */
+export const STATE_CHANGING_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "state",
+  "error",
+  "done",
+  "route",
+  "cancel_requested",
+  "files.collected",
+]);

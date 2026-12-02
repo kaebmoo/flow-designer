@@ -19,6 +19,7 @@ import {
   listDeliveriesFn,
   listRunArtifactsFn,
   listRunEventsFn,
+  listTriggerEventsFn,
   listTriggersFn,
 } from "./atlas-mutations.functions";
 import {
@@ -204,6 +205,24 @@ export function triggersQuery(params: { limit: number; workflowDefinitionId?: st
   return queryOptions({
     queryKey: queryKeys.triggerList(params),
     queryFn: async ({ signal }) => unwrap(await listTriggersFn({ data: params, signal })),
+    ...shared,
+  });
+}
+
+/** How many trigger events the history shows (a fire is two of them); newest first. */
+export const TRIGGER_HISTORY_LIMIT = 50;
+
+/** The latest fires of one trigger (retirement follow-up F4). */
+export function triggerEventsQuery(triggerId: string) {
+  return queryOptions({
+    queryKey: queryKeys.triggerEvents(triggerId),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await listTriggerEventsFn({
+          data: { triggerId, limit: TRIGGER_HISTORY_LIMIT },
+          signal,
+        }),
+      ),
     ...shared,
   });
 }

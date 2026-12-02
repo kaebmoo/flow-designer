@@ -609,6 +609,12 @@ export interface AtlasJob {
   cancel_requested: number;
   execution: string;
   callback_deadline_at: string | null;
+  /** Handoff: a follow-up job Atlas submits when this one finishes. Null when none is set. */
+  handoff_worker_id?: string | null;
+  handoff_workspace_id?: string | null;
+  handoff_prompt?: string;
+  handoff_job_id?: string | null;
+  handoff_error?: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -654,6 +660,20 @@ export interface AtlasMetrics {
 // ---------------------------------------------------------------------------
 // Mutation-era entities (Phase 3)
 // ---------------------------------------------------------------------------
+
+/**
+ * One row of `GET /api/workflow-triggers/{id}/events`, newest first. `payload` is the fire's
+ * business input and is deliberately not typed or shown.
+ */
+export interface AtlasTriggerEvent {
+  id: string;
+  trigger_id: string;
+  run_id: string | null;
+  state: string;
+  error: string | null;
+  dedupe_key: string | null;
+  created_at: string;
+}
 
 /**
  * `GET/POST/PUT /api/workflow-triggers…` (`atlas/app.py:759-814`, `atlas/db.py:413-425`).

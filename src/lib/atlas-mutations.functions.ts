@@ -53,6 +53,7 @@ import {
   atlasListDeliveries,
   atlasListRunArtifacts,
   atlasListRunEvents,
+  atlasListTriggerEvents,
   atlasListWorkflowTriggers,
   atlasPollAllWorkers,
   atlasPollWorker,
@@ -88,6 +89,7 @@ import {
   toDeliveryView,
   toRunEventPageView,
   toRunView,
+  toTriggerEventView,
   toTriggerView,
   toWorkerView,
   toWorkflowEditableView,
@@ -104,6 +106,7 @@ import {
   type DeliveryView,
   type RunEventPageView,
   type RunView,
+  type TriggerEventView,
   type TriggerView,
   type WorkerView,
   type WorkflowEditableView,
@@ -137,6 +140,7 @@ import {
   type ValidationIssue,
 } from "./workflow-graph";
 import { MAX_PACK_BYTES } from "./workflow-pack";
+import { toFireOutcome, type FireOutcome } from "./trigger-fire";
 
 /**
  * Runs a mutation, converting any Atlas failure into the serialisable result shape.
@@ -483,6 +487,26 @@ export const getEditableWorkflowFn = createServerFn({ method: "GET" })
         toWorkflowEditableView(
           await atlasGetWorkflow(token, workflowId, { signal: currentRequestSignal() }),
         ),
+      ),
+  );
+
+/** `GET /api/workflow-triggers/{id}/events` — the latest events of one trigger. */
+export const listTriggerEventsFn = createServerFn({ method: "GET" })
+  .validator((data: unknown) => ({
+    triggerId: requiredId(data, "triggerId"),
+    limit: requiredLimit(data),
+  }))
+  .handler(
+    async ({ data }): Promise<AtlasResult<TriggerEventView[]>> =>
+      mutate(async (token) =>
+        (
+          await atlasListTriggerEvents(
+            token,
+            data.triggerId,
+            { limit: data.limit },
+            { signal: currentRequestSignal() },
+          )
+        ).map(toTriggerEventView),
       ),
   );
 
@@ -1124,11 +1148,12 @@ export const fireTriggerFn = createServerFn({ method: "POST" })
     payload: plainObject(data, "payload"),
   }))
   .handler(
-    async ({ data }): Promise<AtlasResult<{ fired: true }>> =>
-      mutate(async (token) => {
-        await atlasFireWorkflowTrigger(token, data.triggerId, { payload: data.payload });
-        return { fired: true as const };
-      }),
+    async ({ data }): Promise<AtlasResult<FireOutcome>> =>
+      mutate(async (token) =>
+        toFireOutcome(
+          await atlasFireWorkflowTrigger(token, data.triggerId, { payload: data.payload }),
+        ),
+      ),
   );
 
 // ---------------------------------------------------------------------------

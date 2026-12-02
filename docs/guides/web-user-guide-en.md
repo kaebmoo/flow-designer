@@ -16,25 +16,25 @@ deliberately leaves out.
 
 Both frontends stay in use; they cover different ground.
 
-| Capability                                                           | Atlas's embedded console                                 | flow-designer                                                                  |
-| -------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Fleet: workers & workspaces                                          | Yes                                                      | Yes (two separate pages)                                                       |
-| Live per-job stream, tool-call timeline, raw events, collected files | Yes, all four                                            | Live events only, inline on a run's active job — no timeline/events/files tabs |
-| Workflow definition editor                                           | No — API only                                            | Yes, a visual drag-and-drop canvas                                             |
-| Run monitor + human approvals                                        | Yes (approvals decided via API)                          | Yes (approvals decided in-page)                                                |
-| Triggers                                                             | No — API only                                            | Yes                                                                            |
-| Webhook deliveries                                                   | No — API only                                            | Yes                                                                            |
-| Global artifact ledger (all runs)                                    | No                                                       | Yes                                                                            |
-| Per-run artifacts                                                    | Yes, download only                                       | Yes, download or in-page preview                                               |
-| Run file upload (e.g. a contract PDF for a human gate)               | No — API only                                            | Yes, **Upload input file** on the run detail page                              |
-| Ad-hoc job submission / handoff                                      | No — API only                                            | No — API only                                                                  |
-| Solution-pack import/export                                          | No — API only                                            | Yes, from the Workflows list and workflow editor                               |
-| Draft-from-plain-language                                            | No — API only                                            | Yes, **Draft with AI** on the Workflows list                                   |
-| Explain, Repair, Suggest workers/triggers                            | No — API only                                            | Yes, in the workflow editor                                                    |
-| Usage metering                                                       | Yes, plus a 7-day chart and a quota/threshold alert      | Yes, no chart, no quota alert                                                  |
-| Audit log                                                            | Yes, filterable by type, rows jump to the job/run/worker | Yes, plain log, no type filter, rows are not clickable                         |
-| Users & API tokens                                                   | Yes                                                      | Yes                                                                            |
-| Theme                                                                | Light/Dark toggle                                        | None                                                                           |
+| Capability                                                           | Atlas's embedded console                                 | flow-designer                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Fleet: workers & workspaces                                          | Yes                                                      | Yes (two separate pages)                                                                               |
+| Live per-job stream, tool-call timeline, raw events, collected files | Yes, all four                                            | Live events inline on a run's active job and on a running job's detail — no timeline/events/files tabs |
+| Workflow definition editor                                           | No — API only                                            | Yes, a visual drag-and-drop canvas                                                                     |
+| Run monitor + human approvals                                        | Yes (approvals decided via API)                          | Yes (approvals decided in-page)                                                                        |
+| Triggers                                                             | No — API only                                            | Yes                                                                                                    |
+| Webhook deliveries                                                   | No — API only                                            | Yes                                                                                                    |
+| Global artifact ledger (all runs)                                    | No                                                       | Yes                                                                                                    |
+| Per-run artifacts                                                    | Yes, download only                                       | Yes, download or in-page preview                                                                       |
+| Run file upload (e.g. a contract PDF for a human gate)               | No — API only                                            | Yes, **Upload input file** on the run detail page                                                      |
+| Ad-hoc job submission / handoff                                      | No — API only                                            | No — API only                                                                                          |
+| Solution-pack import/export                                          | No — API only                                            | Yes, from the Workflows list and workflow editor                                                       |
+| Draft-from-plain-language                                            | No — API only                                            | Yes, **Draft with AI** on the Workflows list                                                           |
+| Explain, Repair, Suggest workers/triggers                            | No — API only                                            | Yes, in the workflow editor                                                                            |
+| Usage metering                                                       | Yes, plus a 7-day chart and a quota/threshold alert      | Yes, no chart, no quota alert                                                                          |
+| Audit log                                                            | Yes, filterable by type, rows jump to the job/run/worker | Yes, plain log, no type filter, rows are not clickable                                                 |
+| Users & API tokens                                                   | Yes                                                      | Yes                                                                                                    |
+| Theme                                                                | Light/Dark toggle                                        | None                                                                                                   |
 
 Keep Atlas's own console open in a second tab when you need to watch a
 specific job closely (its tool-call timeline and raw event log go deeper than
@@ -210,11 +210,12 @@ Workspace, Created, Duration, State.
 
 Selecting a row opens a side panel: state, a **Cancel job** button, the full
 prompt, a field grid (worker id, execution mode, model, session, started,
-duration), routing reason, error (if any), and the assistant's output. That
-output is explicitly labeled as the persisted result — **live token
-streaming is not shown on this page**; it only appears inline on the **Runs**
-detail page for a job behind a currently-running workflow node (§9). There
-are no Stream/Timeline/Events/Files tabs here — for that level of per-job
+duration), routing reason, the callback deadline of a callback job, the job
+it was handed off from, its **Handoff** (target worker and workspace, the
+follow-up job, and any handoff error), error (if any), a link to **Artifacts
+from this job**, and the assistant's output as persisted. While the job is
+still running, a live event log streams below it, the same bounded log run
+detail shows (§9). There are no Stream/Timeline/Events/Files tabs here — for that level of per-job
 detail (tool-call timeline, raw event log, collected files), use
 [Atlas's own console](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-en.md#4-jobs-output-and-events).
 
@@ -631,11 +632,15 @@ approvers, the inbox lists every pending approval and says so.
 **Triggers** is a table (not cards): Trigger (name/type/id), Starts (linked
 workflow), Configuration (a summary; webhook rows also show the exact
 `POST /api/workflow-triggers/{id}/fire` path with a copy button), Fired
-(last/next), Last event (a single status pill plus error, if any — there is
-no expandable event-history list, unlike Atlas's own trigger cards), Enabled
-(switch), and row actions: Fire, Edit, Delete. **Fire** asks for confirmation
-and says that you become the run's requester, so you cannot decide or
-override its gates that exclude the requester.
+(last/next), Last event (a single status pill plus error, if any), Enabled
+(switch), and row actions: Fire, History, Edit, Delete. **Fire** asks for
+confirmation and says that you become the run's requester, so you cannot
+decide or override its gates that exclude the requester. Afterwards the row
+says whether a run started, with a link to it, or why none did, for example
+that the workflow is Draft or the trigger is disabled. **History** lists the
+trigger's latest 50 events, newest first, with their state, run and error.
+Atlas records each fire as `received`, then `started` (with its run) or
+`failed`; a fire it did not act on is `ignored`.
 
 The six trigger types are unchanged from Atlas's API: `manual`, `schedule`,
 `webhook`, `workflow_run_completed`, `artifact_created`,
@@ -745,17 +750,17 @@ light/dark theme toggle anywhere, unlike Atlas's own console.
 
 ## 17. Troubleshooting
 
-| Symptom                                                               | Check                                                                                                                                                                         |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stuck on "Signing in" or repeated rate-limit message                  | Wait out the countdown shown; Atlas rate-limits login attempts                                                                                                                |
-| Session-expiry banner appears mid-task                                | Save your work; sign in again once it lapses — the 5-session cap can also have evicted this session from another sign-in                                                      |
-| "Atlas is not responding" banner                                      | Atlas is unreachable; retry the affected panel once it recovers rather than trusting the cached numbers on screen                                                             |
-| A page shows a forbidden state                                        | The signed-in user's Atlas role does not permit it — Users & Tokens, for instance, is admin-only                                                                              |
-| Workflow won't Run                                                    | Fix every item in the editor's live Checks list first, then **Save**, then **Test run**                                                                                       |
-| Need to pass run input (`{input.x}`)                                  | Use **Test run** and enter it on the Input JSON tab — see §8                                                                                                                  |
-| **Start test run** is disabled                                        | Either the JSON is malformed or its root is not an object, or a path the start node renders is missing — the message above the button says which                              |
-| Need to attach a file to a run, or submit an ad-hoc job               | Both are API-only today; see [API Reference](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/specs/api-reference-en.md)                                         |
-| Need deep per-job debugging (tool calls, raw events, collected files) | Use [Atlas's own console](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-en.md#4-jobs-output-and-events) instead of this app's Jobs page |
+| Symptom                                                               | Check                                                                                                                                                                                                      |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stuck on "Signing in" or repeated rate-limit message                  | Wait out the countdown shown; Atlas rate-limits login attempts                                                                                                                                             |
+| Session-expiry banner appears mid-task                                | Save your work; sign in again once it lapses — the 5-session cap can also have evicted this session from another sign-in                                                                                   |
+| "Atlas is not responding" banner                                      | Atlas is unreachable; retry the affected panel once it recovers rather than trusting the cached numbers on screen                                                                                          |
+| A page shows a forbidden state                                        | The signed-in user's Atlas role does not permit it — Users & Tokens, for instance, is admin-only                                                                                                           |
+| Workflow won't Run                                                    | Fix every item in the editor's live Checks list first, then **Save**, then **Test run**                                                                                                                    |
+| Need to pass run input (`{input.x}`)                                  | Use **Test run** and enter it on the Input JSON tab — see §8                                                                                                                                               |
+| **Start test run** is disabled                                        | Either the JSON is malformed or its root is not an object, or a path the start node renders is missing — the message above the button says which                                                           |
+| Need to attach a file to a run, or submit an ad-hoc job               | Attach a file with **Upload input file** on run detail (§9). An ad-hoc job is API-only today; see [API Reference](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/specs/api-reference-en.md) |
+| Need deep per-job debugging (tool calls, raw events, collected files) | Use [Atlas's own console](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-en.md#4-jobs-output-and-events) instead of this app's Jobs page                              |
 
 For the underlying Atlas concepts (node types, join modes, conditions,
 artifact kinds, policy fields, trigger types) see

@@ -947,3 +947,45 @@ ADR 0004, verified against Atlas `163a943`.
 - [x] Owner confirmed the U2 gate (2026-12-02).
 - [ ] Tick in the Atlas repository later: plan §5 row U2, one `PROGRESS.md` row and one
       `CHANGELOG.md` Unreleased entry.
+
+## Retirement follow-ups and the editor lost-update fix (2026-12-02)
+
+- [x] Lost update: a clean editor keeps its version while the server has moved. The e2e in
+      `tests/e2e/editor.spec.ts` reproduced the overwrite before the fix and passes after it.
+- [x] F1: a fire reports whether a run started, and why not, with the copy a direct start uses.
+- [x] F2: job detail streams a running job, shows its handoff, callback deadline and parent job,
+      and links `/artifacts?job=<id>`.
+- [x] F4: per-trigger event history (latest 50 events, newest first, without payloads).
+- [x] Guides EN/TH: Jobs, Triggers and the troubleshooting rows.
+- [x] Tests:
+  - [x] Unit: `tests/unit/u0-followups.test.ts` (7).
+  - [x] Contract: `tests/contract/u0-followups.contract.test.ts` (3 against `163a943`).
+  - [x] E2E:
+    - `tests/e2e/trigger-followups.spec.ts`: fire outcomes and history
+    - `tests/e2e/zz-jobs-live.spec.ts`: live job detail with the thClaws stub
+    - `tests/e2e/editor.spec.ts`: the lost update
+- [x] Mutation tests (each turned a test red, then was restored):
+  - every fire reads as started
+  - run id read from the event
+  - refusal not parsed
+  - history from the wrong route
+  - a dead History button
+  - handoff never mapped
+  - no live log
+  - deadline dropped
+  - stop polling before the handoff resolves
+  - the streamed log read aloud
+  - focus not returned from History
+  - unbounded handoff polling
+- [x] Full gate green against `163a943`:
+  - `lint` (0 errors; 12 existing warnings)
+  - `format:check`, `typecheck`, `scan:bundle`, `build`
+  - `test` (725)
+  - `test:contract` (200, 3 skipped)
+  - `test:e2e` (174)
+- [x] Independent review:
+  - pass 1: 2 medium, 5 low
+  - pass 2: 1 medium, 3 low
+  - pass 3: 1 low (the handoff polling bound used Atlas's clock; it now uses the browser's)
+  - all fixed
+- [ ] Owner confirms the gate.

@@ -361,3 +361,23 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
 - **Gate:** confirmed by the owner on 2026-12-02. The clean-editor lost-update bug found in
   review (older than U2) was fixed afterwards on `fix/editor-stale-expected-version`, with the
   owner's go-ahead: a clean editor no longer adopts a newer server version it is not showing.
+
+## Retirement follow-ups and the editor lost-update fix (2026-12-02) — Completed, awaiting gate
+
+The owner approved the U0 follow-ups and the fix of the lost-update bug found in U2's review.
+Verified against Atlas `163a943`.
+
+- `fix/editor-stale-expected-version` (from `main` `653b27c`): a clean editor no longer adopts a
+  newer server version it is not showing, so a save from a stale canvas gets Atlas's 409
+  instead of silently overwriting another tab's save.
+- `feat/u0-followups` (from that branch):
+  - F1: a fire says "Run started" with a link, or "No run started" with the reason, read from
+    Atlas's fire result.
+  - F2: job detail streams a running job, shows its handoff and callback deadline, and links
+    its artifacts.
+  - F4: a trigger's **History** lists its latest 50 events.
+  - The guides' troubleshooting rows no longer call run file upload API-only.
+- F3 (Atlas's `GET /api/workflow-templates`) is a product decision and is left open.
+- Seen in review and left as found (older than this work): the trigger create/edit dialog
+  also drops keyboard focus on close; the History dialog's `useReturnFocus` pattern fixes it.
+- **Gate:** awaiting the owner's confirmation.

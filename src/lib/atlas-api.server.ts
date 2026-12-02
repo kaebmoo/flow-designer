@@ -16,6 +16,7 @@
  */
 
 import { readGateRefusal } from "./gate-refusals";
+import { workflowNotRunnableCopy } from "./trigger-fire";
 import {
   isAtlasRowEnvelope,
   isAtlasRowListEnvelope,
@@ -33,6 +34,7 @@ import {
   isAtlasPackImportResponse,
   readAtlasErrorMessage,
   type AtlasApiToken,
+  type AtlasTriggerEvent,
   type AtlasApproval,
   type AtlasApprovalDecision,
   type AtlasArtifact,
@@ -1016,6 +1018,26 @@ export async function atlasListWorkflowTriggers(
   ).triggers;
 }
 
+/** `GET /api/workflow-triggers/{id}/events` — a trigger's fire history, newest first. */
+export async function atlasListTriggerEvents(
+  token: string,
+  triggerId: string,
+  params: { limit?: number } = {},
+  options: AtlasCallOptions = {},
+): Promise<AtlasTriggerEvent[]> {
+  const payload = await atlasRequest({
+    method: "GET",
+    path: `/api/workflow-triggers/${encodeURIComponent(triggerId)}/events`,
+    token,
+    query: { limit: clampAtlasLimit(params.limit) },
+    ...options,
+  });
+
+  return expectShape<{ events: AtlasTriggerEvent[] }>(payload, (value) =>
+    isAtlasRowListEnvelope(value, "events"),
+  ).events;
+}
+
 // ---------------------------------------------------------------------------
 // Mutations (Phase 3).
 //
@@ -1254,13 +1276,7 @@ export async function atlasTestApprovalWebhook(
  */
 function describeWorkflowNotRunnable(error: unknown): unknown {
   if (!isAtlasError(error) || error.body?.error !== "workflow_not_runnable") return error;
-  const reason = error.body.reason;
-  const message =
-    reason === "draft_requires_test_mode"
-      ? "This workflow is Draft, so production runs are blocked. Use Test Run, or set its status to Active and save."
-      : reason === "workflow_disabled"
-        ? "This workflow is Disabled — every run is blocked. Set its status to Active (or Draft for test-only runs) and save."
-        : `Atlas refused to run this workflow: its status is “${String(error.body.status ?? "unknown")}”. Set it to Active and save.`;
+  const message = workflowNotRunnableCopy(error.body.reason, error.body.status);
   return new AtlasError("conflict", message, {
     status: error.status,
     fromAtlas: true,

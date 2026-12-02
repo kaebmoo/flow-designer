@@ -615,6 +615,23 @@ Adopted in flow-designer (U2):
   were checked: none assumed `system:trigger` for an API fire.
 - Contract: `tests/contract/g4-adoption.contract.test.ts` (9 cases against `163a943`).
 
+## Retirement follow-ups F1, F2, F4 (2026-12-02, Atlas `163a943`)
+
+Contract-tested in `tests/contract/u0-followups.contract.test.ts`.
+
+- `POST /api/workflow-triggers/{id}/fire` answers 202 with `{trigger, event, run}` even when no
+  run starts. A disabled trigger or a duplicate dedupe key gives an `ignored` event, and a
+  refused start gives a `failed` event whose `error` is the refusal's text (for example
+  `workflow_not_runnable: draft_requires_test_mode (status: draft)`). `fireTriggerFn` now
+  returns `{runId, eventState, eventError}` (`src/lib/trigger-fire.ts`), and the triggers page
+  says "Run started" or "No run started" with the reason.
+- `GET /api/workflow-triggers/{id}/events?limit=` lists a trigger's fires, newest first.
+  Atlas writes a `received` row before the `started` one, so one successful fire is two rows.
+  `listTriggerEventsFn` maps state, run, error and time; the payload is not shown.
+- `GET /api/jobs/{id}` carries `parent_job_id`, `callback_deadline_at` and the handoff fields
+  (`handoff_worker_id`, `handoff_workspace_id`, `handoff_job_id`, `handoff_error`). Job detail
+  shows them. A running job streams over the same-origin relay `api.jobs.$id.events`.
+
 ## Error and auth contract
 
 - `401`: clear/revalidate the flow-designer session and redirect to `/auth`.

@@ -16,7 +16,12 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { counted } from "@/lib/plural";
 import type { RunDetailView, RuntimeNodeView } from "@/lib/atlas-mappers";
-import type { JobStreamEvent, JobStreamPhase, JobStreamSnapshot } from "@/lib/job-stream";
+import {
+  STATE_CHANGING_EVENT_TYPES,
+  type JobStreamEvent,
+  type JobStreamPhase,
+  type JobStreamSnapshot,
+} from "@/lib/job-stream";
 import { queryKeys } from "@/lib/query-keys";
 import { useJobEventStream } from "@/lib/use-job-stream";
 
@@ -28,19 +33,6 @@ const MAX_STREAMS = 4;
 
 /** Rows of the bounded event buffer actually rendered. The DOM never grows past this. */
 const VISIBLE_LOG_ROWS = 150;
-
-/**
- * Event types that mean Atlas state moved and the persisted run view should be refetched.
- * Text/thinking frames deliberately excluded: they change the log, not the run.
- */
-const STATE_CHANGING_TYPES = new Set([
-  "state",
-  "error",
-  "done",
-  "route",
-  "cancel_requested",
-  "files.collected",
-]);
 
 function phaseLabel(phase: JobStreamPhase): { text: string; tone: string } {
   switch (phase.phase) {
@@ -104,7 +96,7 @@ function JobLiveStream({
 }) {
   const { snapshot, retry } = useJobEventStream(node.jobId, true, {
     onEvent: (event) => {
-      if (STATE_CHANGING_TYPES.has(event.type)) onAtlasChanged();
+      if (STATE_CHANGING_EVENT_TYPES.has(event.type)) onAtlasChanged();
     },
     onTerminal: () => onAtlasChanged(),
     onGap: () => onAtlasChanged(),
@@ -181,7 +173,7 @@ export function JobStreamPanel({
             {snapshot.dropped > 0
               ? `; ${snapshot.dropped} older events compacted out of memory`
               : ""}
-            . The complete record is Atlas&apos;s persisted history below.
+            . Atlas keeps the complete record.
             {snapshot.duplicates > 0
               ? ` ${counted(snapshot.duplicates, "duplicate frame")} dropped.`
               : ""}

@@ -1,10 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import type { SearchSchemaInput } from "@tanstack/react-router";
-import { RefreshCw, X } from "lucide-react";
+import { AlertTriangle, RefreshCw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DataTable, FilterChip, PageHeader, StatusPill } from "@/components/atlas/page";
+import { JobStreamPanel } from "@/components/atlas/run-live";
 import { AtlasErrorState, LoadingState } from "@/components/atlas/states";
 import {
   AlertDialog,
@@ -20,11 +21,14 @@ import { WindowNotice } from "@/components/atlas/window";
 import { ATLAS_LIMIT_OPTIONS, parseLimitSearch, parseStringSearch } from "@/lib/atlas-search";
 import {
   formatDurationMs,
+  jobDetailNeedsPolling,
   toClientAtlasError,
   type JobDetailView,
   type JobView,
 } from "@/lib/atlas-mappers";
 import { useCancelJob } from "@/lib/atlas-mutations";
+import { STATE_CHANGING_EVENT_TYPES } from "@/lib/job-stream";
+import { useJobEventStream } from "@/lib/use-job-stream";
 import { jobQuery, jobsQuery, runQuery, runsQuery, workflowsQuery } from "@/lib/atlas-queries";
 
 const appRoute = getRouteApi("/_app");
@@ -281,12 +285,20 @@ function CancelJobControl({ job }: { job: JobDetailView }) {
  * element that opened it.
  */
 function JobDetailPane({ jobId, onClose }: { jobId: string; onClose: () => void }) {
+  const succeededSeen = useRef<{ jobId: string; at: number } | null>(null);
   const job = useQuery({
     ...jobQuery(jobId),
-    // Poll only while this job is still live; a terminal job needs no further fetches.
     refetchInterval: (query) => {
-      const label = query.state.data?.state.label;
-      return label && !TERMINAL_JOB_STATES.has(label) ? JOBS_POLL_MS : false;
+      const data = query.state.data;
+      if (!data) return false;
+      // When this page first saw the job succeed, on the browser's clock (see
+      // `jobDetailNeedsPolling`). Keyed by job so switching jobs starts afresh.
+      if (data.state.label === "succeeded" && succeededSeen.current?.jobId !== jobId) {
+        succeededSeen.current = { jobId, at: Date.now() };
+      }
+      const since =
+        succeededSeen.current?.jobId === jobId ? Date.now() - succeededSeen.current.at : 0;
+      return jobDetailNeedsPolling(data, since) ? JOBS_POLL_MS : false;
     },
   });
   const paneRef = useRef<HTMLElement | null>(null);
@@ -388,6 +400,29 @@ function JobDetailPane({ jobId, onClose }: { jobId: string; onClose: () => void 
               <Field label="Routing reason" value={job.data.routeReason} />
             ) : null}
 
+            {job.data.callbackDeadline ? (
+              <Field
+                label="Callback deadline (Atlas fails the job if no callback arrives)"
+                value={job.data.callbackDeadline}
+              />
+            ) : null}
+
+            {job.data.parentJobId ? (
+              <JobLinkField label="Handed off from job" jobId={job.data.parentJobId} />
+            ) : null}
+
+            {job.data.handoff ? (
+              <HandoffSection handoff={job.data.handoff} jobState={job.data.state.label} />
+            ) : null}
+
+            <Link
+              to="/artifacts"
+              search={{ job: jobId }}
+              className="inline-block font-mono text-xs text-primary underline-offset-2 hover:underline"
+            >
+              Artifacts from this job
+            </Link>
+
             {job.data.error ? (
               <div>
                 <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -414,13 +449,100 @@ function JobDetailPane({ jobId, onClose }: { jobId: string; onClose: () => void 
                 </p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                This is the persisted result. Live token streaming is not wired to Atlas yet.
+                {jobLive
+                  ? "This is the persisted result so far; the live stream below follows the job."
+                  : "This is the persisted result."}
               </p>
             </div>
+
+            {jobLive ? (
+              // Off: the pane body announces its load, but a streamed log must not be read
+              // aloud frame by frame. The panel's own status pill stays a live region.
+              <div aria-live="off">
+                <JobLiveLog jobId={jobId} onChanged={() => void job.refetch()} />
+              </div>
+            ) : null}
           </div>
         )}
       </div>
     </aside>
+  );
+}
+
+/**
+ * The job's live event stream (retirement follow-up F2), over the same-origin relay
+ * `api.jobs.$id.events`, shown only while Atlas reports the job as non-terminal. The stream is a
+ * trigger and a log: state events refetch the persisted job, never replace it.
+ */
+function JobLiveLog({ jobId, onChanged }: { jobId: string; onChanged: () => void }) {
+  const { snapshot, retry } = useJobEventStream(jobId, true, {
+    onEvent: (event) => {
+      if (STATE_CHANGING_EVENT_TYPES.has(event.type)) onChanged();
+    },
+    onTerminal: () => onChanged(),
+    onGap: () => onChanged(),
+    onAuthError: () => onChanged(),
+  });
+  return <JobStreamPanel nodeKey={jobId} snapshot={snapshot} onRetry={retry} />;
+}
+
+function JobLinkField({ label, jobId }: { label: string; jobId: string }) {
+  return (
+    <div>
+      <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+        {label}
+      </div>
+      <Link
+        to="/jobs"
+        search={(prev) => ({ ...prev, job: jobId })}
+        className="font-mono text-xs text-primary underline-offset-2 hover:underline"
+      >
+        {jobId}
+      </Link>
+    </div>
+  );
+}
+
+/** Where Atlas sends the follow-up work, and what became of it. */
+function HandoffSection({
+  handoff,
+  jobState,
+}: {
+  handoff: NonNullable<JobDetailView["handoff"]>;
+  jobState: string;
+}) {
+  const settledWithoutSuccess = TERMINAL_JOB_STATES.has(jobState) && jobState !== "succeeded";
+  return (
+    <div className="space-y-3 rounded border border-border p-3">
+      <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+        Handoff
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Target worker" value={handoff.workerId ?? "—"} />
+        <Field label="Target workspace" value={handoff.workspaceId ?? "—"} />
+      </div>
+      {handoff.jobId ? (
+        <JobLinkField label="Follow-up job" jobId={handoff.jobId} />
+      ) : handoff.error ? null : (
+        <p className="text-xs text-muted-foreground">
+          {settledWithoutSuccess
+            ? "No follow-up job: Atlas hands off only after the job succeeds."
+            : jobState === "succeeded"
+              ? "Atlas has not recorded the follow-up job yet."
+              : "No follow-up job yet. Atlas starts it when this job succeeds."}
+        </p>
+      )}
+      {handoff.error ? (
+        // Atlas's text says what happened: skipped (no output to hand on) or refused.
+        <p className="flex gap-1.5 text-xs text-destructive">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {handoff.jobId ? "Follow-up job failed: " : "No follow-up job: "}
+            {handoff.error}
+          </span>
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -16,25 +16,25 @@ delivery และรายงานข้าม run ที่
 
 ทั้งสอง frontend ยังใช้งานคู่กัน แต่ครอบคลุมคนละส่วน:
 
-| ความสามารถ                                                              | Atlas embedded console                             | flow-designer                                                                                |
-| ----------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Fleet: workers และ workspaces                                           | มี                                                 | มี (แยกเป็นสองหน้า)                                                                          |
-| Live stream ต่อ job, ไทม์ไลน์เรียกเครื่องมือ, raw event, ไฟล์ที่เก็บไว้ | มีครบทั้ง 4                                        | มีเฉพาะ live event แบบ inline บน job ที่ยัง active ของ run — ไม่มีแท็บ timeline/events/files |
-| ตัวแก้ไข workflow definition                                            | ไม่มี — ผ่าน API เท่านั้น                          | มี เป็น visual canvas แบบลากวาง                                                              |
-| ติดตาม run + อนุมัติจากคน                                               | มี (ตัดสินผ่าน API)                                | มี (ตัดสินในหน้าเดียวกัน)                                                                    |
-| Triggers                                                                | ไม่มี — ผ่าน API เท่านั้น                          | มี                                                                                           |
-| Webhook deliveries                                                      | ไม่มี — ผ่าน API เท่านั้น                          | มี                                                                                           |
-| Artifact ledger ทั้งระบบ (ทุก run)                                      | ไม่มี                                              | มี                                                                                           |
-| Artifact ของแต่ละ run                                                   | มี ดาวน์โหลดได้อย่างเดียว                          | มี ดาวน์โหลดหรือ preview ในหน้าได้                                                           |
-| อัปโหลดไฟล์เข้า run (เช่น PDF สัญญาให้ human gate ตรวจ)                 | ไม่มี — ผ่าน API เท่านั้น                          | มี ปุ่ม **Upload input file** ในหน้ารายละเอียด run                                           |
-| สั่งงานเดี่ยวแบบ ad-hoc / handoff                                       | ไม่มี — ผ่าน API เท่านั้น                          | ไม่มี — ผ่าน API เท่านั้น                                                                    |
-| Import/export solution pack                                             | ไม่มี — ผ่าน API เท่านั้น                          | มีให้ใช้จากหน้า Workflows และ workflow editor                                                |
-| Draft-from-plain-language                                               | ไม่มี — ผ่าน API เท่านั้น                          | มีปุ่ม **Draft with AI** ในหน้า Workflows                                                    |
-| Explain, Repair, Suggest workers/triggers                               | ไม่มี — ผ่าน API เท่านั้น                          | มีใน workflow editor                                                                         |
-| การวัดการใช้งาน (Usage)                                                 | มี พร้อมกราฟ 7 วันและแจ้งเตือน quota               | มี ไม่มีกราฟ ไม่มีแจ้งเตือน quota                                                            |
-| Audit log                                                               | มี กรองตามประเภทได้ แถวกดแล้วพาไปหา job/run/worker | มี เป็น log ธรรมดา ไม่มีตัวกรองตามประเภท แถวกดไม่ได้                                         |
-| Users และ API tokens                                                    | มี                                                 | มี                                                                                           |
-| Theme                                                                   | สลับ Light/Dark ได้                                | ไม่มี                                                                                        |
+| ความสามารถ                                                              | Atlas embedded console                             | flow-designer                                                                                                              |
+| ----------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Fleet: workers และ workspaces                                           | มี                                                 | มี (แยกเป็นสองหน้า)                                                                                                        |
+| Live stream ต่อ job, ไทม์ไลน์เรียกเครื่องมือ, raw event, ไฟล์ที่เก็บไว้ | มีครบทั้ง 4                                        | มี live event แบบ inline บน job ที่ยัง active ของ run และใน detail ของ job ที่กำลังทำงาน — ไม่มีแท็บ timeline/events/files |
+| ตัวแก้ไข workflow definition                                            | ไม่มี — ผ่าน API เท่านั้น                          | มี เป็น visual canvas แบบลากวาง                                                                                            |
+| ติดตาม run + อนุมัติจากคน                                               | มี (ตัดสินผ่าน API)                                | มี (ตัดสินในหน้าเดียวกัน)                                                                                                  |
+| Triggers                                                                | ไม่มี — ผ่าน API เท่านั้น                          | มี                                                                                                                         |
+| Webhook deliveries                                                      | ไม่มี — ผ่าน API เท่านั้น                          | มี                                                                                                                         |
+| Artifact ledger ทั้งระบบ (ทุก run)                                      | ไม่มี                                              | มี                                                                                                                         |
+| Artifact ของแต่ละ run                                                   | มี ดาวน์โหลดได้อย่างเดียว                          | มี ดาวน์โหลดหรือ preview ในหน้าได้                                                                                         |
+| อัปโหลดไฟล์เข้า run (เช่น PDF สัญญาให้ human gate ตรวจ)                 | ไม่มี — ผ่าน API เท่านั้น                          | มี ปุ่ม **Upload input file** ในหน้ารายละเอียด run                                                                         |
+| สั่งงานเดี่ยวแบบ ad-hoc / handoff                                       | ไม่มี — ผ่าน API เท่านั้น                          | ไม่มี — ผ่าน API เท่านั้น                                                                                                  |
+| Import/export solution pack                                             | ไม่มี — ผ่าน API เท่านั้น                          | มีให้ใช้จากหน้า Workflows และ workflow editor                                                                              |
+| Draft-from-plain-language                                               | ไม่มี — ผ่าน API เท่านั้น                          | มีปุ่ม **Draft with AI** ในหน้า Workflows                                                                                  |
+| Explain, Repair, Suggest workers/triggers                               | ไม่มี — ผ่าน API เท่านั้น                          | มีใน workflow editor                                                                                                       |
+| การวัดการใช้งาน (Usage)                                                 | มี พร้อมกราฟ 7 วันและแจ้งเตือน quota               | มี ไม่มีกราฟ ไม่มีแจ้งเตือน quota                                                                                          |
+| Audit log                                                               | มี กรองตามประเภทได้ แถวกดแล้วพาไปหา job/run/worker | มี เป็น log ธรรมดา ไม่มีตัวกรองตามประเภท แถวกดไม่ได้                                                                       |
+| Users และ API tokens                                                    | มี                                                 | มี                                                                                                                         |
+| Theme                                                                   | สลับ Light/Dark ได้                                | ไม่มี                                                                                                                      |
 
 ควรเปิด Atlas console เดิมไว้อีกแท็บเมื่อจะติดตาม job ตัวใดตัวหนึ่งอย่างละเอียด
 (ไทม์ไลน์เรียกเครื่องมือและ raw event log ของ Atlas ลงลึกกว่าหน้า Jobs ของ
@@ -211,10 +211,11 @@ Created, Duration, State
 
 กดแถวจะเปิด panel ด้านข้าง: สถานะ, ปุ่ม **Cancel job**, prompt เต็ม, ตาราง
 ฟิลด์ (worker id, execution mode, model, session, started, duration), เหตุผล
-การ routing, error (ถ้ามี) และ output ของ assistant โดย output นี้ระบุชัดว่า
-เป็นผลลัพธ์ที่บันทึกไว้แล้ว — **ไม่มี live token streaming ในหน้านี้** จะเห็น
-แบบ live เฉพาะแบบ inline ในหน้ารายละเอียดของ **Runs** สำหรับ job ที่อยู่หลัง
-node ที่กำลัง run อยู่ (§9) หน้านี้ไม่มีแท็บ Stream/Timeline/Events/Files —
+การ routing, callback deadline ของ job แบบ callback, job ต้นทางที่ส่งต่อมา,
+ส่วน **Handoff** (worker และ workspace ปลายทาง, job ถัดไป และ error ของการ
+handoff ถ้ามี), error (ถ้ามี), ลิงก์ **Artifacts from this job** และ output ของ
+assistant ที่บันทึกไว้ ระหว่างที่ job ยังทำงานอยู่ จะมี event log แบบ live ต่อท้าย
+ซึ่งเป็น log แบบจำกัดความยาวตัวเดียวกับในหน้ารายละเอียด run (§9) หน้านี้ไม่มีแท็บ Stream/Timeline/Events/Files —
 ถ้าต้องการรายละเอียดระดับนั้น (ไทม์ไลน์เรียกเครื่องมือ, raw event log, ไฟล์ที่
 เก็บไว้) ให้ใช้
 [Atlas console เดิม](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-th.md#4-งาน-ผลลัพธ์และเหตุการณ์)
@@ -611,10 +612,13 @@ approval ที่รออยู่ทั้งหมดและบอกไ�
 **Triggers** แสดงเป็นตาราง (ไม่ใช่การ์ด): Trigger (name/type/id), Starts
 (workflow ที่ลิงก์ไว้), Configuration (สรุปย่อ; แถวของ webhook จะโชว์ path
 `POST /api/workflow-triggers/{id}/fire` ตรง ๆ พร้อมปุ่มคัดลอก), Fired
-(ครั้งล่าสุด/ครั้งถัดไป), Last event (status pill เดียวพร้อม error ถ้ามี —
-ไม่มีรายการ event history ให้ขยายดู ต่างจากการ์ด trigger ของ Atlas เอง),
-Enabled (switch) และปุ่มต่อแถว: Fire, Edit, Delete ปุ่ม **Fire** ต้องยืนยันก่อน และบอกว่าคุณจะกลายเป็นผู้เริ่ม run
-นั้น จึงตัดสินหรือ override gate ของ run ที่กันผู้เริ่ม run ไว้ไม่ได้
+(ครั้งล่าสุด/ครั้งถัดไป), Last event (status pill เดียวพร้อม error ถ้ามี),
+Enabled (switch) และปุ่มต่อแถว: Fire, History, Edit, Delete ปุ่ม **Fire** ต้องยืนยันก่อน และบอกว่าคุณจะกลายเป็นผู้เริ่ม run
+นั้น จึงตัดสินหรือ override gate ของ run ที่กันผู้เริ่ม run ไว้ไม่ได้ หลัง fire แถวนั้นจะบอกว่า run
+เริ่มแล้วหรือไม่ ถ้าเริ่มจะมีลิงก์ไปที่ run ถ้าไม่เริ่มจะบอกเหตุผล เช่น workflow ยังเป็น Draft หรือ
+trigger ถูกปิดอยู่ ปุ่ม **History** แสดง event ล่าสุด 50 รายการของ trigger นั้น เรียงจากใหม่ไปเก่า
+พร้อมสถานะ, run และ error โดย Atlas บันทึกการ fire แต่ละครั้งเป็น `received` แล้วตามด้วย
+`started` (พร้อม run) หรือ `failed` ส่วน fire ที่ Atlas ไม่ได้ดำเนินการจะเป็น `ignored`
 
 trigger มี 6 ชนิดเหมือนกับฝั่ง API ของ Atlas: `manual`, `schedule`,
 `webhook`, `workflow_run_completed`, `artifact_created`,
@@ -720,17 +724,17 @@ Atlas, เวอร์ชัน schema, เวลาของ server) ดึง�
 
 ## 17. แก้ปัญหา
 
-| อาการ                                                                       | สิ่งที่ต้องตรวจ                                                                                                                                                      |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ค้างที่ "Signing in" หรือขึ้นข้อความ rate-limit ซ้ำ ๆ                       | รอตามเวลานับถอยหลังที่แสดง Atlas จำกัดจำนวนครั้ง login                                                                                                               |
-| banner หมดอายุ session ขึ้นระหว่างทำงาน                                     | บันทึกงานที่ทำค้างไว้ก่อน แล้ว sign in ใหม่เมื่อหมดอายุจริง — quota 5 session อาจทำให้ session นี้ถูกเบียดออกจากที่อื่นด้วย                                          |
-| banner "Atlas is not responding"                                            | Atlas ติดต่อไม่ได้ ให้ลอง retry panel ที่ได้รับผลกระทบเมื่อ Atlas กลับมา แทนที่จะเชื่อตัวเลขที่ค้างอยู่บนจอ                                                          |
-| หน้าใดหน้าหนึ่งแสดงสถานะ forbidden                                          | role ของผู้ใช้ที่ sign in ไม่มีสิทธิ์เข้าถึง — เช่น Users & Tokens เฉพาะ admin เท่านั้น                                                                              |
-| Workflow กด Run ไม่ได้                                                      | แก้รายการใน Checks ของ editor ให้ครบก่อน แล้วค่อย **Save** แล้วค่อย **Test run**                                                                                     |
-| ต้องส่งค่า run input (`{input.x}`)                                          | ใช้ปุ่ม **Test run** แล้วกรอกในแท็บ Input JSON — ดู §8                                                                                                               |
-| ปุ่ม **Start test run** กดไม่ได้                                            | JSON ผิดรูปแบบ หรือ root ไม่ใช่ object หรือขาด path ที่ start node ต้องใช้ — ข้อความเหนือปุ่มจะบอกว่าเป็นกรณีไหน                                                     |
-| ต้องแนบไฟล์เข้า run หรือสั่งงานเดี่ยวแบบ ad-hoc                             | ทั้งสองอย่างต้องผ่าน API เท่านั้นในตอนนี้ ดู [API Reference](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/specs/api-reference-th.md)                |
-| ต้องดีบัก job รายตัวแบบละเอียด (เรียกเครื่องมือ, raw event, ไฟล์ที่เก็บไว้) | ใช้ [Atlas console เดิม](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-th.md#4-งาน-ผลลัพธ์และเหตุการณ์) แทนหน้า Jobs ของแอปนี้ |
+| อาการ                                                                       | สิ่งที่ต้องตรวจ                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ค้างที่ "Signing in" หรือขึ้นข้อความ rate-limit ซ้ำ ๆ                       | รอตามเวลานับถอยหลังที่แสดง Atlas จำกัดจำนวนครั้ง login                                                                                                                                                                      |
+| banner หมดอายุ session ขึ้นระหว่างทำงาน                                     | บันทึกงานที่ทำค้างไว้ก่อน แล้ว sign in ใหม่เมื่อหมดอายุจริง — quota 5 session อาจทำให้ session นี้ถูกเบียดออกจากที่อื่นด้วย                                                                                                 |
+| banner "Atlas is not responding"                                            | Atlas ติดต่อไม่ได้ ให้ลอง retry panel ที่ได้รับผลกระทบเมื่อ Atlas กลับมา แทนที่จะเชื่อตัวเลขที่ค้างอยู่บนจอ                                                                                                                 |
+| หน้าใดหน้าหนึ่งแสดงสถานะ forbidden                                          | role ของผู้ใช้ที่ sign in ไม่มีสิทธิ์เข้าถึง — เช่น Users & Tokens เฉพาะ admin เท่านั้น                                                                                                                                     |
+| Workflow กด Run ไม่ได้                                                      | แก้รายการใน Checks ของ editor ให้ครบก่อน แล้วค่อย **Save** แล้วค่อย **Test run**                                                                                                                                            |
+| ต้องส่งค่า run input (`{input.x}`)                                          | ใช้ปุ่ม **Test run** แล้วกรอกในแท็บ Input JSON — ดู §8                                                                                                                                                                      |
+| ปุ่ม **Start test run** กดไม่ได้                                            | JSON ผิดรูปแบบ หรือ root ไม่ใช่ object หรือขาด path ที่ start node ต้องใช้ — ข้อความเหนือปุ่มจะบอกว่าเป็นกรณีไหน                                                                                                            |
+| ต้องแนบไฟล์เข้า run หรือสั่งงานเดี่ยวแบบ ad-hoc                             | แนบไฟล์ได้ด้วย **Upload input file** ในหน้ารายละเอียด run (§9) ส่วนงานเดี่ยวแบบ ad-hoc ยังต้องผ่าน API เท่านั้น ดู [API Reference](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/specs/api-reference-th.md) |
+| ต้องดีบัก job รายตัวแบบละเอียด (เรียกเครื่องมือ, raw event, ไฟล์ที่เก็บไว้) | ใช้ [Atlas console เดิม](https://github.com/kaebmoo/atlas-control-plane/blob/main/docs/guides/web-user-guide-th.md#4-งาน-ผลลัพธ์และเหตุการณ์) แทนหน้า Jobs ของแอปนี้                                                        |
 
 สำหรับแนวคิดพื้นฐานของ Atlas (node type, join mode, condition, artifact
 kind, policy field, trigger type) ดู
