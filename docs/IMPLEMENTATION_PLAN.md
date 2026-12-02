@@ -434,3 +434,10 @@ Branch `fix/stream-stale-threshold`, from `main` `79733a9`, verified against Atl
   is sent about every 15 s, events or not). The dated `RELEASE_READINESS.md` and the Phase 4
   checklist row about a 25 s "stale" browser test gain a note instead of being rewritten.
 - **Gate:** confirmed by the owner on 2026-12-02.
+
+## Governance proof U5 — minimal "send a test job" (2026-12-02) — Cut by the owner
+
+U5 would have let a `jobs.run` holder send one ad-hoc job. On 2026-12-02 the owner cut it.
+`PRODUCT.md` keeps ad-hoc job composition out of scope, and flow-designer still sends no ad-hoc
+job (so Atlas G4's `403 worker_gate_required` on `POST /api/jobs` stays unreachable from here).
+No code changed.
