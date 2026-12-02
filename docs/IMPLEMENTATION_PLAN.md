@@ -418,7 +418,7 @@ code changed.
   `fix/stream-stale-threshold` at the owner's request, where a real check did observe it.
 - **Gate:** confirmed by the owner on 2026-12-02.
 
-## Stream stale threshold (2026-12-02) — Awaiting gate
+## Stream stale threshold (2026-12-02) — Completed, gate confirmed
 
 The owner asked for a 30 s stale threshold (two Atlas heartbeats, below the 45 s reconnect).
 Branch `fix/stream-stale-threshold`, from `main` `79733a9`, verified against Atlas `163a943`.
@@ -433,3 +433,4 @@ Branch `fix/stream-stale-threshold`, from `main` `79733a9`, verified against Atl
 - Docs: `BACKEND_INTEGRATION.md` states both thresholds and corrects the keepalive wording (it
   is sent about every 15 s, events or not). The dated `RELEASE_READINESS.md` and the Phase 4
   checklist row about a 25 s "stale" browser test gain a note instead of being rewritten.
+- **Gate:** confirmed by the owner on 2026-12-02.

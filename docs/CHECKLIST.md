@@ -1131,4 +1131,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - While or after the e2e ran, three comment edits (`job-stream.ts`, the stream test, the
     `zz-live` header), the stream test's reconnect assertion and docs landed. Lint, typecheck,
     unit, stream, scan, build and format were re-run on the final tree.
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).
