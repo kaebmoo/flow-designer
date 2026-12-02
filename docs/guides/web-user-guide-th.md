@@ -239,7 +239,7 @@ node/edge, version, แก้ไขล่าสุด) **New workflow** สร�
 (`GET /api/workflow-templates`) ได้แก่ News Desk, Researcher → Writer → Reviewer,
 Coder → Tester → Reviewer และ Manager-directed loop ซึ่งเลือก worker ตาม role
 การ์ดแต่ละใบจะบอก role ที่ต้องใช้ Atlas จะสร้างให้ก็ต่อเมื่อมี worker ครบทุก role
-ถ้ายังไม่ครบ เหตุผลที่ Atlas ปฏิเสธจะแสดงบนการ์ดใบนั้น
+(จะเป็น role ของ worker หรือเป็น tag ก็ได้) ถ้ายังไม่ครบ เหตุผลที่ Atlas ปฏิเสธจะแสดงบนการ์ดใบนั้น
 
 **Draft with AI** เปิด dialog สำหรับ proposal ชั่วคราว ให้เขียนอธิบาย workflow
 เป็นภาษาคน แล้วเปิดหน้าต่างค้างไว้ระหว่างที่ Atlas เรียก builder model ที่ตั้งค่า

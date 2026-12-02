@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { AlertTriangle, Copy, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { DataTable, PageHeader, StatusPill } from "@/components/atlas/page";
 import { useReturnFocus } from "@/hooks/use-return-focus";
@@ -100,6 +100,9 @@ function UsersPage() {
   const editUserFocus = useReturnFocus();
   const [deleteUser, setDeleteUser] = useState<UserAdminView | null>(null);
   const deleteUserFocus = useReturnFocus();
+  // Where focus goes when a delete or revoke removed the row whose button opened the dialog.
+  const createUserButton = useRef<HTMLButtonElement>(null);
+  const mintTokenButton = useRef<HTMLButtonElement>(null);
   const [mintOpen, setMintOpen] = useState(false);
   const mintFocus = useReturnFocus();
   const [renameToken, setRenameToken] = useState<ApiTokenView | null>(null);
@@ -162,6 +165,7 @@ function UsersPage() {
         subtitle="Atlas identities and API access. All changes are enforced and audited by Atlas."
         actions={
           <Button
+            ref={createUserButton}
             size="sm"
             onClick={(event) => {
               createUserFocus.capture(event.currentTarget);
@@ -267,6 +271,7 @@ function UsersPage() {
               API tokens
             </h2>
             <Button
+              ref={mintTokenButton}
               size="sm"
               variant="outline"
               onClick={(event) => {
@@ -414,7 +419,7 @@ function UsersPage() {
           isLastAdmin={isLastAdmin(deleteUser)}
           onClose={() => {
             setDeleteUser(null);
-            deleteUserFocus.restore();
+            deleteUserFocus.restore(createUserButton.current);
           }}
         />
       ) : null}
@@ -441,7 +446,7 @@ function UsersPage() {
           token={revokeToken}
           onClose={() => {
             setRevokeToken(null);
-            revokeTokenFocus.restore();
+            revokeTokenFocus.restore(mintTokenButton.current);
           }}
         />
       ) : null}

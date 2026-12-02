@@ -238,8 +238,9 @@ editor directly — there is no local-only draft stage.
 Pipeline**. **From Atlas** lists Atlas's built-in templates
 (`GET /api/workflow-templates`): News Desk, Researcher → Writer → Reviewer,
 Coder → Tester → Reviewer, and the Manager-directed loop. These pick workers
-by role, and each card names the roles: Atlas creates one only once a worker
-exists for each role, and otherwise its refusal shows on that card.
+by role, and each card names the roles: Atlas creates one only once some
+worker has each role, as its role or as a tag, and otherwise its refusal shows
+on that card.
 
 **Draft with AI** opens a temporary proposal dialog. Describe the workflow in
 plain language, then keep the window open while Atlas calls the configured

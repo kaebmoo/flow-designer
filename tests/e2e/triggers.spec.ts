@@ -290,10 +290,9 @@ test.describe("triggers", () => {
    * The three event types cannot be fired by hand — Atlas raises before it even reads the body
    * (`atlas/app.py:774-775`). The page's claim is checked against Atlas rather than trusted.
    *
-   * **Not asserted as visible text:** this page states the reason only in the button's `title`,
-   * unlike the run page, which prints its blocked reasons into the document. A `title` is
-   * invisible to anyone not hovering, and a disabled button has `pointer-events: none`, so it is
-   * not reachable by hover either.
+   * The reason is not visible text: it is the disabled button's accessible description
+   * (`ControlReason`'s `aria-describedby`). That it is not a `title` alone is asserted in
+   * `a11y-dialog-focus.spec.ts`.
    */
   test("an event-driven trigger cannot be fired by hand, and Atlas agrees", async ({
     page,
@@ -311,8 +310,8 @@ test.describe("triggers", () => {
 
       const fire = row(page, name).getByRole("button", { name: "Fire" });
       await expect(fire).toBeDisabled();
-      await expect(fire).toHaveAttribute(
-        "title",
+      // The reason is the disabled button's accessible description, not a title tooltip.
+      await expect(fire).toHaveAccessibleDescription(
         new RegExp(`${label.toLowerCase()} triggers.*cannot be fired by hand`),
       );
 

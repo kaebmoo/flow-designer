@@ -10,10 +10,11 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { cloneElement, useId, useState } from "react";
+import { useRef, useState } from "react";
 
 import { CopyableId, DataTable, EmptyHint, PageHeader, StatusPill } from "@/components/atlas/page";
 import { useReturnFocus } from "@/hooks/use-return-focus";
+import { ControlReason } from "@/components/atlas/control-reason";
 import { AtlasErrorState, LoadingState } from "@/components/atlas/states";
 import {
   AlertDialog,
@@ -117,37 +118,6 @@ function MutationAlert({ error }: { error: AtlasMutationError | null }) {
   );
 }
 
-/**
- * Carries a control's explanation to every user, not just a mouse.
- *
- * `buttonVariants` sets `disabled:pointer-events-none` (`src/components/ui/button.tsx`), so a
- * disabled button never receives a hover and a `title` on it can never be rendered. The wrapper
- * still receives the pointer, so `title` keeps the reason available on hover — but a `title` is
- * invisible to keyboard and screen-reader users. So the reason is also rendered as an sr-only
- * node and wired to the control with `aria-describedby`, which stays in the accessibility tree
- * (and is read in a screen reader's browse mode) even when the control is disabled.
- */
-function ControlReason({
-  reason,
-  children,
-}: {
-  reason: string | undefined;
-  children: React.ReactElement<{ "aria-describedby"?: string }>;
-}) {
-  const reasonId = useId();
-  if (!reason) {
-    return <span className="inline-flex">{children}</span>;
-  }
-  return (
-    <span className="inline-flex" title={reason}>
-      {cloneElement(children, { "aria-describedby": reasonId })}
-      <span id={reasonId} className="sr-only">
-        {reason}
-      </span>
-    </span>
-  );
-}
-
 function FieldHint({ children }: { children: React.ReactNode }) {
   return <p className="text-[11px] leading-relaxed text-muted-foreground">{children}</p>;
 }
@@ -179,6 +149,8 @@ function FleetPage() {
   // The form dialog is conditionally mounted like the delete one, so it needs the same
   // capture-on-open / restore-on-close to keep focus off <body> when it closes.
   const formFocus = useReturnFocus();
+  // Where focus goes when the opener left the page (a deleted worker's row, the empty state).
+  const addWorkerButton = useRef<HTMLButtonElement>(null);
 
   const pollWorker = usePollWorker();
   const pollAll = usePollAllWorkers();
@@ -239,6 +211,7 @@ function FleetPage() {
               }
             >
               <Button
+                ref={addWorkerButton}
                 size="sm"
                 disabled={!canManage}
                 onClick={(event) => {
@@ -529,7 +502,7 @@ function FleetPage() {
           existing={workers.data ?? []}
           onClose={() => {
             setForm(null);
-            formFocus.restore();
+            formFocus.restore(addWorkerButton.current);
           }}
         />
       ) : null}
@@ -561,7 +534,7 @@ function FleetPage() {
           }
           onClose={() => {
             setPendingDelete(null);
-            deleteFocus.restore();
+            deleteFocus.restore(addWorkerButton.current);
           }}
         />
       ) : null}

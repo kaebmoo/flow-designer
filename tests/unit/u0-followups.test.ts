@@ -9,6 +9,7 @@ import { jobDetailNeedsPolling, toJobDetailView, toTriggerEventView } from "@/li
 import type { AtlasJob, AtlasTriggerEvent } from "@/lib/atlas-types";
 import { describeFireOutcome, toFireOutcome } from "@/lib/trigger-fire";
 import { toAtlasTemplateView } from "@/lib/workflow-examples";
+import { returnFocusTarget } from "@/hooks/use-return-focus";
 
 describe("trigger fire outcome (F1)", () => {
   it("says a run started and links it", () => {
@@ -186,6 +187,37 @@ describe("Atlas workflow templates (F3)", () => {
     expect(view.example.graph.nodes).toHaveLength(2);
   });
 
+  it("leaves pinned nodes out of the roles, since Atlas does not resolve their role", () => {
+    const view = toAtlasTemplateView({
+      id: "pinned",
+      name: "Pinned",
+      graph: {
+        start: "a",
+        nodes: [
+          { id: "a", type: "worker", role: "writer", prompt: "x", worker_id: "wrk_1" },
+          { id: "b", type: "manager", role: "lead", prompt: "y", schema: "manager_decision_v1" },
+          { id: "c", type: "worker", role: "editor", prompt: "z", workspace_id: "wsp_1" },
+        ],
+        edges: [
+          { from: "a", to: "b", condition: { type: "always" } },
+          { from: "b", to: "c", condition: { type: "manager_selected", target: "c" } },
+        ],
+      },
+    });
+    expect("example" in view && view.roles).toEqual(["lead"]);
+  });
+
+  it("names a template by its id when Atlas sends no usable name or description", () => {
+    const view = toAtlasTemplateView({
+      id: "nameless",
+      name: { en: "Odd" } as unknown as string,
+      description: 42 as unknown as string,
+      graph: { start: "a", nodes: [{ id: "a", type: "human_gate" }], edges: [] },
+    });
+    expect(view.name).toBe("nameless");
+    expect(view.description).toBe("");
+  });
+
   it("lists a template this editor cannot model, with the reason, and never offers it", () => {
     const view = toAtlasTemplateView({
       id: "odd",
@@ -194,5 +226,29 @@ describe("Atlas workflow templates (F3)", () => {
     });
     expect("unavailable" in view && view.unavailable).toMatch(/unsupported type/);
     expect("example" in view).toBe(false);
+  });
+});
+
+describe("returnFocusTarget", () => {
+  const element = (connected: boolean, disabled = false) => ({
+    isConnected: connected,
+    matches: (selector: string) => selector === ":disabled" && disabled,
+  });
+  const body = { tag: "body" };
+
+  it("returns to the opener while it is on the page and enabled", () => {
+    const opener = element(true);
+    expect(returnFocusTarget(opener, element(true), body, body)).toBe(opener);
+  });
+
+  it("falls back once the opener left the page or was disabled", () => {
+    const fallback = element(true);
+    expect(returnFocusTarget(element(false), fallback, body, body)).toBe(fallback);
+    expect(returnFocusTarget(element(true, true), fallback, null, body)).toBe(fallback);
+  });
+
+  it("leaves focus alone when the page already moved it elsewhere", () => {
+    const elsewhere = { tag: "refusal note" };
+    expect(returnFocusTarget(element(false), element(true), elsewhere, body)).toBeNull();
   });
 });

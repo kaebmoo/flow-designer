@@ -10,10 +10,11 @@ import {
   Server,
   Trash2,
 } from "lucide-react";
-import { cloneElement, useEffect, useId, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CopyableId, DataTable, EmptyHint, PageHeader, StatusPill } from "@/components/atlas/page";
 import { useReturnFocus } from "@/hooks/use-return-focus";
+import { ControlReason } from "@/components/atlas/control-reason";
 import { AtlasErrorState, LoadingState } from "@/components/atlas/states";
 import {
   AlertDialog,
@@ -95,36 +96,6 @@ function MutationAlert({ error }: { error: AtlasMutationError | null }) {
 }
 
 /**
- * Carries a control's explanation to assistive tech instead of a native `title`.
- *
- * `buttonVariants` sets `disabled:pointer-events-none` (`src/components/ui/button.tsx`), so a
- * disabled button never receives a hover and a `title` on it can never be rendered — and a
- * `title` is invisible to keyboard and screen-reader users regardless. Instead the reason is
- * rendered as a screen-reader-only node and wired to the control with `aria-describedby`, so it
- * is announced (disabled buttons stay in the accessibility tree) rather than hidden in a tooltip.
- */
-function ControlReason({
-  reason,
-  children,
-}: {
-  reason: string | undefined;
-  children: React.ReactElement<{ "aria-describedby"?: string }>;
-}) {
-  const hintId = useId();
-  if (!reason) {
-    return <span className="inline-flex">{children}</span>;
-  }
-  return (
-    <span className="inline-flex">
-      {cloneElement(children, { "aria-describedby": hintId })}
-      <span id={hintId} className="sr-only">
-        {reason}
-      </span>
-    </span>
-  );
-}
-
-/**
  * Workspaces, read from `GET /api/workspaces`, with the mutations Atlas exposes for them.
  *
  * The directory is whatever Atlas recorded for the worker machine, and Atlas exposes no
@@ -145,6 +116,10 @@ function WorkspacesPage() {
   const [form, setForm] = useState<{ workspace: WorkspaceView | null } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WorkspaceView | null>(null);
   const deleteFocus = useReturnFocus();
+  // The create/edit form opens without a DialogTrigger too.
+  const formFocus = useReturnFocus();
+  // Where focus goes when a delete removed the row whose button opened the dialog.
+  const mapWorkspaceButton = useRef<HTMLButtonElement>(null);
 
   // A silent success leaves the operator guessing whether the write landed. This holds a brief
   // inline confirmation after the form closes on success, then clears itself.
@@ -214,9 +189,13 @@ function WorkspacesPage() {
         actions={
           <ControlReason reason={addReason ?? undefined}>
             <Button
+              ref={mapWorkspaceButton}
               size="sm"
               disabled={addReason !== null}
-              onClick={() => setForm({ workspace: null })}
+              onClick={(event) => {
+                formFocus.capture(event.currentTarget);
+                setForm({ workspace: null });
+              }}
             >
               <Plus aria-hidden="true" />
               Map workspace
@@ -242,7 +221,13 @@ function WorkspacesPage() {
                   <FolderTree className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
                   <p>No workspaces are mapped to a worker yet.</p>
                   {addReason === null ? (
-                    <Button size="sm" onClick={() => setForm({ workspace: null })}>
+                    <Button
+                      size="sm"
+                      onClick={(event) => {
+                        formFocus.capture(event.currentTarget);
+                        setForm({ workspace: null });
+                      }}
+                    >
                       <Plus aria-hidden="true" />
                       Map workspace
                     </Button>
@@ -326,7 +311,10 @@ function WorkspacesPage() {
                         variant="ghost"
                         size="sm"
                         disabled={editReason !== null}
-                        onClick={() => setForm({ workspace: w })}
+                        onClick={(event) => {
+                          formFocus.capture(event.currentTarget);
+                          setForm({ workspace: w });
+                        }}
                       >
                         <Pencil aria-hidden="true" />
                         <span className="sr-only">Edit {w.workspaceKey}</span>
@@ -370,7 +358,10 @@ function WorkspacesPage() {
           workersStale={workers.isError}
           existing={workspaces.data ?? []}
           onSaved={setConfirmation}
-          onClose={() => setForm(null)}
+          onClose={() => {
+            setForm(null);
+            formFocus.restore(mapWorkspaceButton.current);
+          }}
         />
       ) : null}
 
@@ -380,7 +371,7 @@ function WorkspacesPage() {
           workspace={pendingDelete}
           onClose={() => {
             setPendingDelete(null);
-            deleteFocus.restore();
+            deleteFocus.restore(mapWorkspaceButton.current);
           }}
         />
       ) : null}

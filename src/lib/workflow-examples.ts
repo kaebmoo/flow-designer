@@ -295,19 +295,26 @@ export type AtlasTemplateView =
   | { id: string; name: string; description: string; roles: string[]; unavailable: string };
 
 export function toAtlasTemplateView(template: AtlasWorkflowTemplate): AtlasTemplateView {
-  const name = template.name || template.id;
-  const description = template.description ?? "";
+  // Atlas's own data, but typed defensively: a drifted field lists the template, never crashes.
+  const name = typeof template.name === "string" && template.name ? template.name : template.id;
+  const description = typeof template.description === "string" ? template.description : "";
   const graph = parseWorkflowGraph(template.graph);
   const policy = parseWorkflowPolicy(template.policy ?? {});
   if (!graph.ok || !policy.ok) {
     const unavailable = !graph.ok ? graph.reason : !policy.ok ? policy.reason : "";
     return { id: template.id, name, description, roles: [], unavailable };
   }
-  // These templates route by worker role, so a run needs a worker for each role.
+  // The roles Atlas must resolve to a worker before it creates the workflow: those of worker
+  // and manager nodes not pinned to a worker or workspace (Atlas skips pinned nodes).
   const roles = [
     ...new Set(
       graph.value.nodes.flatMap((node) =>
-        (node.type === "worker" || node.type === "manager") && node.role ? [node.role] : [],
+        (node.type === "worker" || node.type === "manager") &&
+        node.role &&
+        !node.worker_id &&
+        !node.workspace_id
+          ? [node.role]
+          : [],
       ),
     ),
   ];

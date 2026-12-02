@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { DataTable, EmptyHint, PageHeader, StatusPill } from "@/components/atlas/page";
+import { ControlReason } from "@/components/atlas/control-reason";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { Button } from "@/components/ui/button";
 import { AtlasErrorState, LoadingState } from "@/components/atlas/states";
@@ -500,29 +501,37 @@ function TriggersPage() {
                               anywhere in the table is a second run. The confirmation dialog is the
                               guard before that irreversible request.
                             */}
-                            <button
-                              type="button"
-                              disabled={!fireable || fire.isPending}
-                              title={
-                                fireable
-                                  ? `Fire "${t.name}" now`
-                                  : `Atlas fires ${t.typeLabel.toLowerCase()} triggers from its own events; they cannot be fired by hand.`
+                            <ControlReason
+                              reason={
+                                !fireable
+                                  ? `Atlas fires ${t.typeLabel.toLowerCase()} triggers from its own events; they cannot be fired by hand.`
+                                  : fire.isPending
+                                    ? "Wait: Atlas is still answering another fire."
+                                    : undefined
                               }
-                              onClick={(event) => {
-                                setNotice(null);
-                                setFireOutcome(null);
-                                fireFocus.capture(event.currentTarget);
-                                setPendingFire(t);
-                              }}
-                              className={FIRE_BUTTON_CLASS}
                             >
-                              {firing ? (
-                                <Loader2 className="size-3 animate-spin" />
-                              ) : (
-                                <Play className="size-3" />
-                              )}
-                              <span className="sr-only">{firing ? "Firing" : "Fire"}</span>
-                            </button>
+                              <button
+                                type="button"
+                                title={
+                                  fireable && !fire.isPending ? `Fire "${t.name}" now` : undefined
+                                }
+                                disabled={!fireable || fire.isPending}
+                                onClick={(event) => {
+                                  setNotice(null);
+                                  setFireOutcome(null);
+                                  fireFocus.capture(event.currentTarget);
+                                  setPendingFire(t);
+                                }}
+                                className={FIRE_BUTTON_CLASS}
+                              >
+                                {firing ? (
+                                  <Loader2 className="size-3 animate-spin" />
+                                ) : (
+                                  <Play className="size-3" />
+                                )}
+                                <span className="sr-only">{firing ? "Firing" : "Fire"}</span>
+                              </button>
+                            </ControlReason>
                             <button
                               type="button"
                               title={`Fire history of "${t.name}"`}

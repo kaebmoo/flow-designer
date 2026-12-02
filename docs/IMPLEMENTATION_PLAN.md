@@ -383,9 +383,8 @@ Verified against Atlas `163a943`.
   the trigger create, edit, fire and delete dialogs all dropped keyboard focus to `<body>` on
   close. Each opener is now captured and focused again from Radix's `onCloseAutoFocus`, and
   when the opener has left the page (a deleted row) focus goes to "New trigger". Seen and left
-  as found, for their own change: other dialogs opened without a `DialogTrigger` (for example
-  in `run-actions.tsx`) likely share the defect; the delete dialogs on Users, Fleet and
-  Workspaces restore focus without a fallback, so a confirmed delete still drops it to
-  `<body>`; and the disabled Fire button explains itself only through `title=`.
+  as found at the time, then fixed on `fix/a11y-focus-fallback-and-fire-reason` at the owner's
+  request: the run-action confirmations (`run-actions.tsx`), the delete fallbacks on Users,
+  Fleet and Workspaces, and the disabled Fire and run-action buttons' `title=` reasons.
 - **Gate:** confirmed by the owner on 2026-12-02 (F1, F2, F4, the lost update). F3 followed
   separately; see its checklist section.

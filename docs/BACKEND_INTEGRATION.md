@@ -639,8 +639,9 @@ Contract-tested in `tests/contract/u0-followups.contract.test.ts`.
   closed (`toAtlasTemplateView` in `src/lib/workflow-examples.ts`); `/workflows` offers them
   under **From Atlas** and creates through the normal `POST /api/workflows`.
 - The templates route by `role`. Atlas's create resolves role routing and refuses with
-  `400 workflow node <key> role has no matching worker: <role>` until a worker has each role,
-  so every card names its roles and shows that refusal in place. Contract-tested in
+  `400 workflow node <key> role has no matching worker: <role>` until some worker has each
+  role, as its `role` or one of its `tags`; nodes pinned to a worker or workspace are exempt.
+  Every card names the roles of its unpinned nodes and shows that refusal in place. Contract-tested in
   `tests/contract/u0-followups.contract.test.ts`.
 
 ## Error and auth contract

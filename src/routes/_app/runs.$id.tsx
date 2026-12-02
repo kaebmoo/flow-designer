@@ -272,7 +272,13 @@ function RunControls({ run }: { run: RunView }) {
   ].flatMap((entry) => (entry.reason ? [{ label: entry.label, reason: entry.reason }] : []));
 
   return (
-    <section className="mb-8 rounded-lg border border-border bg-card px-4 py-4">
+    // A focus target for after a confirmed action disables or removes its own button.
+    <section
+      id="run-control"
+      tabIndex={-1}
+      aria-label="Run control"
+      className="mb-8 rounded-lg border border-border bg-card px-4 py-4 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    >
       <SectionHeading emphasis>Run control</SectionHeading>
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton
@@ -298,6 +304,7 @@ function RunControls({ run }: { run: RunView }) {
           pending={runAction.isPending}
           title="Cancel this run?"
           confirmLabel="Cancel the run"
+          fallbackFocus={() => document.getElementById("run-control")}
           description={
             <>
               <p>
@@ -348,6 +355,7 @@ function RecoveryResumeButton({
       pending={runAction.isPending}
       title="Authorize a retry of the interrupted nodes?"
       confirmLabel="Authorize the retry"
+      fallbackFocus={() => document.getElementById("run-control")}
       description={
         <>
           <p>
@@ -563,6 +571,7 @@ function PendingApprovalCard({
               runState={runState}
               unstaffed={unstaffedIds.has(approval.id)}
               eligibility={eligibilityOf(approval)}
+              fallbackFocus={() => document.getElementById("approvals")}
             />
           </li>
         ))}
@@ -1580,11 +1589,14 @@ function RunDetail() {
 
         <section
           id="approvals"
-          className={
+          // Focus lands here after a decision removes the buttons that took it.
+          tabIndex={-1}
+          aria-label="Approvals"
+          className={`focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
             hasPendingGate
               ? "mb-8 rounded-lg border-2 border-accent/50 bg-accent/[0.06] px-4 py-4 scroll-mt-6"
               : "mb-8 scroll-mt-6"
-          }
+          }`}
         >
           <SectionHeading emphasis>Approvals ({approvals.length})</SectionHeading>
           <DataTable
@@ -1633,6 +1645,7 @@ function RunDetail() {
                     runState={run.state.label}
                     unstaffed={unstaffedIds.has(a.id)}
                     eligibility={eligibilityOf(a)}
+                    fallbackFocus={() => document.getElementById("approvals")}
                   />
                 ),
               },

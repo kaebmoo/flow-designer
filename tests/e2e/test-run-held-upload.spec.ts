@@ -268,7 +268,9 @@ test("disables input upload on a terminal run with a reason", async ({ page, req
   await ready(page);
   const uploadButton = artifactsSection(page).getByRole("button", { name: "Upload input file" });
   await expect(uploadButton).toBeDisabled();
-  await expect(uploadButton).toHaveAttribute("title", /can no longer reach a node/);
+  // The reason reaches keyboard and screen-reader users as the button's description, not a
+  // title tooltip a disabled button can never show.
+  await expect(uploadButton).toHaveAccessibleDescription(/can no longer reach a node/);
 });
 
 test("rejects anonymous and cross-site direct uploads", async ({ page, browser, request }) => {

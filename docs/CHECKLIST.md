@@ -1024,6 +1024,43 @@ The owner chose to show Atlas's templates alongside the client examples.
   - [x] E2E: `tests/e2e/atlas-templates.spec.ts`.
 - [x] Mutation tests: templates never offered, roles not named, card refusal hidden (each
       turned its test red).
-- [ ] Full gate green and independent review (run with the focus and Fire-reason fixes stacked
-      on this branch).
+- [x] Full gate green and independent review, run with the a11y fixes stacked on this branch
+      (see the next section).
+- [ ] Owner confirms the gate.
+
+## Dialog focus fallbacks and disabled-control reasons (2026-12-02)
+
+At the owner's request, the three items left as found by the trigger focus fix.
+
+- [x] Delete dialogs on Users (also token revoke), Fleet and Workspaces hand focus to the page's
+      add button ("Create user", "Mint token", "Add worker", "Map workspace") when the
+      deleted row took its own button with it.
+- [x] The run-action confirmations (`ConfirmAction` in `run-actions.tsx`, used by run detail and
+      the approver inbox) hand focus back to their button from `onCloseAutoFocus`. When the
+      action disabled or removed that button, run detail falls back to the **Run control** or
+      **Approvals** section; the fallback never overrides focus a page moved on purpose (the
+      approver inbox), and a disabled opener counts as gone (`returnFocusTarget`).
+- [x] Disabled controls explain themselves through `aria-describedby`, not `title=` alone: the
+      triggers Fire button (an event-driven type, or another fire in flight) and every
+      `ActionButton`. `ControlReason` moved to `src/components/atlas/control-reason.tsx`, shared
+      by Fleet, Workspaces, Triggers and run actions. Workspaces gains the hover `title` the Fleet
+      copy already had. The enabled Fire button keeps its "Fire …now" hover hint.
+- [x] The Workspaces create/edit form returns focus to its opener too, and the newly focusable
+      **Run control** and **Approvals** sections get the design-system focus ring.
+- [x] F3 review fixes ride along: card titles are `h4` under the group headings (the template
+      disclosure's summary is now an `h2`), the role copy says "role or tag", pinned nodes are
+      left out of the roles, and a non-string template name or description falls back.
+- [x] E2E: `tests/e2e/a11y-dialog-focus.spec.ts` (4 tests: delete and revoke fallbacks, a
+      cancelled and an approved run, the Fire reason). Unit: `returnFocusTarget` in
+      `tests/unit/u0-followups.test.ts`. Two e2e assertions that pinned the old `title=` reasons
+      (`triggers.spec.ts`, `test-run-held-upload.spec.ts`) now check the accessible description.
+- [x] Mutation tests (each turned a test red): the Users, token, Fleet and Workspaces
+      fallbacks dropped; the confirmation ignoring its fallback; the approvals fallback not
+      passed; a disabled opener still targeted; the fallback overriding deliberate focus;
+      action reason not described; Fire reason not described; the workspace form focus not
+      restored; pinned nodes listed; an untyped template name.
+- [x] Independent review: three passes (1 medium and 7 low, then 3 low and 2 nits, all fixed).
+- [x] Full gate green against `163a943` (F3 and these fixes together): lint (0 errors; 12
+      existing warnings), format, typecheck, scan:bundle, build, `test` (732), `test:contract`
+      (201, 3 skipped), `test:e2e` (180).
 - [ ] Owner confirms the gate.

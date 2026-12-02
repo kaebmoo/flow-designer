@@ -65,12 +65,15 @@ export function ApprovalActions({
   unstaffed = false,
   eligibility,
   onDecided,
+  fallbackFocus,
 }: {
   approval: ApprovalView;
   runState?: string;
   unstaffed?: boolean;
   eligibility?: "eligible" | "not_eligible";
   onDecided?: (approval: ApprovalView) => void;
+  /** Where focus goes once a decision removed the buttons (run detail); the inbox moves it itself. */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const decide = useDecideApproval();
   const identity = appRoute.useLoaderData();
@@ -179,6 +182,7 @@ export function ApprovalActions({
             {approval.choices.length > 0 ? (
               approval.choices.map((choice) => (
                 <ConfirmAction
+                  fallbackFocus={fallbackFocus}
                   key={choice.id}
                   label={choice.label}
                   tone="primary"
@@ -198,6 +202,7 @@ export function ApprovalActions({
               ))
             ) : (
               <ConfirmAction
+                fallbackFocus={fallbackFocus}
                 label="Approve"
                 tone="primary"
                 pending={decide.isPending}
@@ -214,6 +219,7 @@ export function ApprovalActions({
               />
             )}
             <ConfirmAction
+              fallbackFocus={fallbackFocus}
               label="Reject"
               pending={decide.isPending}
               title="Reject this gate and fail the run?"

@@ -149,7 +149,7 @@ function WorkflowsIndex() {
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm font-bold leading-snug">{example.name}</h3>
+            <h4 className="text-sm font-bold leading-snug">{example.name}</h4>
             {/*
                 Beside the title, not in the footer: it is a fact about the workflow, and
                 putting it with the node/edge counts gave this one card a three-line footer
@@ -166,7 +166,7 @@ function WorkflowsIndex() {
           </p>
           {roles && roles.length > 0 ? (
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              Needs workers with the roles{" "}
+              Needs workers with the roles (as a role or a tag){" "}
               <span className="font-mono text-foreground">{roles.join(", ")}</span>.
             </p>
           ) : null}
@@ -220,11 +220,13 @@ function WorkflowsIndex() {
         </h3>
         <p className="mb-2 text-xs text-muted-foreground">
           Atlas&apos;s built-in templates. They pick workers by role, and Atlas creates one only
-          once a worker exists for each role it names.
+          once some worker has each role it names, as its role or as a tag.
         </p>
+        {/* Cards stay while a background refetch fails, so a card's own create refusal is not
+            replaced by the list's error. */}
         {atlasTemplates.isPending ? (
           <LoadingState label="Loading Atlas templates" />
-        ) : atlasTemplates.isError ? (
+        ) : atlasTemplates.data === undefined ? (
           <AtlasErrorState
             error={toClientAtlasError(atlasTemplates.error)}
             onRetry={() => void atlasTemplates.refetch()}
@@ -463,7 +465,11 @@ function WorkflowsIndex() {
                   className="size-4 text-muted-foreground transition-transform group-open:rotate-90"
                   aria-hidden="true"
                 />
-                Start from a template
+                {/* A heading, so the Examples and From Atlas groups nest under it, not under
+                    "Your workflows". */}
+                <h2 className="text-sm font-bold uppercase tracking-wider">
+                  Start from a template
+                </h2>
               </summary>
               <div className="border-t border-border p-4">
                 <p className="mb-3 text-xs text-muted-foreground">

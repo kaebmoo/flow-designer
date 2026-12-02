@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -10,8 +10,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { describeAtlasError, toClientAtlasError } from "@/lib/atlas-mappers";
 
+import { ControlReason } from "./control-reason";
 import { BUTTON_BASE, BUTTON_TONES, errorTone, type ButtonTone } from "./run-action-styles";
 
 /**
@@ -54,19 +56,20 @@ export function ActionButton({
   tone?: ButtonTone;
   blocked?: string | null;
   pending?: boolean;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <button
-      type="button"
-      disabled={blocked !== null || pending}
-      title={blocked ?? undefined}
-      onClick={onClick}
-      className={`${BUTTON_BASE} ${BUTTON_TONES[tone]}`}
-    >
-      {icon && !pending ? <span className="[&_svg]:size-3.5">{icon}</span> : null}
-      {pending ? "Working" : label}
-    </button>
+    <ControlReason reason={blocked} className="inline-flex *:flex-1">
+      <button
+        type="button"
+        disabled={blocked !== null || pending}
+        onClick={onClick}
+        className={`${BUTTON_BASE} ${BUTTON_TONES[tone]}`}
+      >
+        {icon && !pending ? <span className="[&_svg]:size-3.5">{icon}</span> : null}
+        {pending ? "Working" : label}
+      </button>
+    </ControlReason>
   );
 }
 
@@ -80,6 +83,7 @@ export function ConfirmAction({
   confirmLabel,
   description,
   onConfirm,
+  fallbackFocus,
 }: {
   label: string;
   tone?: ButtonTone;
@@ -89,8 +93,12 @@ export function ConfirmAction({
   confirmLabel: string;
   description: ReactNode;
   onConfirm: () => void;
+  /** Where focus goes when the action removed or disabled this button (see `useReturnFocus`). */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const [open, setOpen] = useState(false);
+  // No AlertDialogTrigger, so Radix has nothing to return focus to: hand it back to the button.
+  const { capture, restore } = useReturnFocus();
 
   /**
    * The dialog stays open until the mutation settles (Phase 6). Closing on click made the
@@ -113,7 +121,10 @@ export function ConfirmAction({
         tone={tone}
         blocked={blocked}
         pending={pending}
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          capture(event.currentTarget);
+          setOpen(true);
+        }}
       />
       <AlertDialog
         open={open}
@@ -122,7 +133,12 @@ export function ConfirmAction({
           setOpen(next);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restore(fallbackFocus?.() ?? null);
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription asChild>
