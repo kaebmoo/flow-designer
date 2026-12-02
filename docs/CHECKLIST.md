@@ -1005,4 +1005,4 @@ ADR 0004, verified against Atlas `163a943`.
 - [x] Full gate green against `163a943`: lint (0 errors; 12 existing warnings), format,
       typecheck, scan:bundle, build, `test` (725), `test:contract` (200, 3 skipped),
       `test:e2e` (175).
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).
