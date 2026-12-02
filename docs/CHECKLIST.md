@@ -988,4 +988,4 @@ ADR 0004, verified against Atlas `163a943`.
   - pass 2: 1 medium, 3 low
   - pass 3: 1 low (the handoff polling bound used Atlas's clock; it now uses the browser's)
   - all fixed
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-02).

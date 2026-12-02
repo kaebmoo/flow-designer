@@ -362,7 +362,7 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
   review (older than U2) was fixed afterwards on `fix/editor-stale-expected-version`, with the
   owner's go-ahead: a clean editor no longer adopts a newer server version it is not showing.
 
-## Retirement follow-ups and the editor lost-update fix (2026-12-02) — Completed, awaiting gate
+## Retirement follow-ups and the editor lost-update fix (2026-12-02) — Completed, gate confirmed
 
 The owner approved the U0 follow-ups and the fix of the lost-update bug found in U2's review.
 Verified against Atlas `163a943`.
@@ -380,4 +380,4 @@ Verified against Atlas `163a943`.
 - F3 (Atlas's `GET /api/workflow-templates`) is a product decision and is left open.
 - Seen in review and left as found (older than this work): the trigger create/edit dialog
   also drops keyboard focus on close; the History dialog's `useReturnFocus` pattern fixes it.
-- **Gate:** awaiting the owner's confirmation.
+- **Gate:** confirmed by the owner on 2026-12-02. F3 stays open for a product decision.
