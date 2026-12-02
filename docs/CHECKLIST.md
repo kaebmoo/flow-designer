@@ -944,6 +944,6 @@ ADR 0004, verified against Atlas `163a943`.
   - pass 5: 6 low
   - pass 6: clean apart from one low doc gap, fixed
   - every other finding fixed
-- [ ] Owner confirms the U2 gate.
+- [x] Owner confirmed the U2 gate (2026-12-02).
 - [ ] Tick in the Atlas repository later: plan §5 row U2, one `PROGRESS.md` row and one
       `CHANGELOG.md` Unreleased entry.

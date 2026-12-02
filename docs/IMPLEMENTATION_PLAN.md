@@ -329,7 +329,7 @@ Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified aga
   `CHANGELOG.md` Unreleased entry.
 - **Gate:** confirmed by the owner on 2026-12-01. U2 still needs Atlas G4.
 
-## Governance proof U2 — adopt G1 + G4 (2026-12-02) — Completed, awaiting gate
+## Governance proof U2 — adopt G1 + G4 (2026-12-02) — Completed, gate confirmed
 
 Stage U2 of the Atlas governance-proof plan (§5 row U2, ADR 0003, ADR 0004), verified against
 Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
@@ -358,4 +358,5 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
   `CHANGELOG.md` Unreleased entry.
 - Not covered by a test: the recovery-replay code reached for real (it needs a paused failure;
   its copy is unit-tested).
-- **Gate:** awaiting the owner's confirmation.
+- **Gate:** confirmed by the owner on 2026-12-02. Open for the owner: the clean-editor
+  lost-update bug found in review (older than U2; not fixed here).
