@@ -356,8 +356,8 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
   untouched.
 - Still to tick in the Atlas repository: plan §5 row U2, one `PROGRESS.md` row and one
   `CHANGELOG.md` Unreleased entry.
-- Not covered by a test: the recovery-replay code reached for real (it needs a paused failure;
-  its copy is unit-tested).
+- Not covered by a test at the time: the recovery-replay code reached for real (it needs a
+  paused failure; its copy is unit-tested). Closed later; see "Test-gap close-out" below.
 - **Gate:** confirmed by the owner on 2026-12-02. The clean-editor lost-update bug found in
   review (older than U2) was fixed afterwards on `fix/editor-stale-expected-version`, with the
   owner's go-ahead: a clean editor no longer adopts a newer server version it is not showing.
@@ -388,3 +388,30 @@ Verified against Atlas `163a943`.
   Fleet and Workspaces, and the disabled Fire and run-action buttons' `title=` reasons.
 - **Gate:** confirmed by the owner on 2026-12-02 (F1, F2, F4, the lost update). F3 followed
   separately; see its checklist section.
+
+## Test-gap close-out: recovery replay and the live-spec flake (2026-12-02) — Awaiting gate
+
+Open item 4 of the governance-proof handover. Branch `test/live-hold-and-recovery-replay`, from
+`main` `a36d4d8`, verified against Atlas `163a943`. Test and fixture changes only; no product
+code changed.
+
+- `worker_gate_required_recovery_replay` is now reached for real. A contract case approves a
+  guarded step on a gate-required stub worker, pauses the run while the step's job is held, lets
+  the job fail on the paused run, and resumes. Atlas keeps the visit's first attempt, refuses the
+  second before dispatch, and writes the code on the node; run detail's copy for it is checked
+  there too.
+- The thClaws stub gains `hold`: the stream stays open until the test calls `release()`, with an
+  SSE comment every 10 s so Atlas does not time it out. `holding()` says when a request has
+  really reached the hold.
+- `zz-live` and `zz-jobs-live` stop racing the stub. Every case that must see a running job holds
+  it and releases only once the stub holds the request; `zz-live` also releases after each test.
+  Before, a fixed 6–12 s stream could finish before a slow page saw it running.
+- The quiet-stream case stalls 20 s instead of 25 s, to stay clear of Atlas's 30 s limit.
+- e2e on macOS starts `caffeinate -i -s` for the length of the run, so an idle Mac no longer
+  sleeps mid-run. Closing the lid still does.
+- Found on the way, recorded in `ATLAS_LIMITATIONS.md` (P2): Atlas fails a worker stream that is
+  silent for 30 s, because CPython will not read a socket again after a read timeout.
+- Not changed, reported to the owner: the quiet-stream case's `not.toHaveText(/stale/)` passes
+  on its first look, so it never proved the keepalive. Making it real would expose a possible
+  up-to-0.4 s "stale" flicker: Atlas checks its 15 s heartbeat every 0.4 s, and the client's
+  stale threshold is also 15 s. Not observed in one 29 s probe.

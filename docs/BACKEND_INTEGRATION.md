@@ -613,7 +613,8 @@ Adopted in flow-designer (U2):
   exactly that code: worker text that mentions it is not Atlas's refusal.
 - The trigger Fire confirmation says the firer becomes the run's requester. Contract fixtures
   were checked: none assumed `system:trigger` for an API fire.
-- Contract: `tests/contract/g4-adoption.contract.test.ts` (9 cases against `163a943`).
+- Contract: `tests/contract/g4-adoption.contract.test.ts` (10 cases against `163a943`; the
+  tenth reaches `worker_gate_required_recovery_replay` for real, through a paused failure).
 
 ## Retirement follow-ups F1, F2, F4 (2026-12-02, Atlas `163a943`)
 

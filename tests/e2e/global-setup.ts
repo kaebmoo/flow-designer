@@ -68,6 +68,14 @@ async function waitForApp(deadlineMs = 120_000) {
 }
 
 export default async function globalSetup() {
+  // A Mac that sleeps mid-run times the live specs out. `-w` ends caffeinate with this run.
+  // ponytail: closing the lid still sleeps the Mac; nothing here can stop that.
+  if (process.platform === "darwin") {
+    spawn("caffeinate", ["-i", "-s", "-w", String(process.pid)], { stdio: "ignore" })
+      .on("error", () => {})
+      .unref();
+  }
+
   // The allowlist lets a spec create a run whose reply callback targets a dead loopback port,
   // which is the only way a delivery row can exist for the deliveries page to show. Atlas
   // fail-closes non-allowlisted callback URLs at run start, so without this no delivery is

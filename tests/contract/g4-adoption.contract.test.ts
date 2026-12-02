@@ -4,7 +4,8 @@
  * Every assertion goes through the typed operations and mappers this client ships, so it proves
  * the wire contract the Fleet page, the gate inspector, the editor and run detail depend on.
  * Workers point at a closed port: G4 refuses before any network call, and every run here parks
- * at a gate or is refused before dispatch.
+ * at a gate or is refused before dispatch. The one exception is the recovery-replay case, which
+ * needs a first dispatch to really happen, so its worker is the thClaws stub.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -26,6 +27,7 @@ import {
   atlasListAudit,
   atlasListWorkers,
   atlasLogin,
+  atlasRunAction,
   atlasSetWorkerGateRequired,
   atlasStartWorkflowRun,
   atlasUpdateUser,
@@ -34,7 +36,7 @@ import {
   atlasValidateWorkflow,
 } from "@/lib/atlas-api.server";
 import { toClientAtlasError, toWorkerView } from "@/lib/atlas-mappers";
-import type { AtlasApproval, AtlasPackBundle } from "@/lib/atlas-types";
+import type { AtlasApproval, AtlasPackBundle, AtlasWorkflowRunDetail } from "@/lib/atlas-types";
 import { resetServerEnvCache } from "@/lib/env.server";
 import { explainGateRequiredError } from "@/lib/gate-refusals";
 import { describeWorkflowDraftError } from "@/lib/workflow-ai-draft";
@@ -43,6 +45,7 @@ import {
   parseWorkflowGraph,
   serializeWorkflowGraph,
 } from "@/lib/workflow-graph";
+import { startStubWorker } from "../fixtures/thclaws-stub";
 import {
   ADMIN_CREDENTIALS,
   OPERATOR_CREDENTIALS,
@@ -62,7 +65,7 @@ const APPROVER = { username: "gate-reviewer", password: "contract-gate-reviewer-
 const GUARD = { roles: ["approver"], exclude_requester: true };
 
 /** A gate (with these selectors, or legacy when omitted) feeding a node pinned to `workerId`. */
-function gatedGraph(workerId: string, approvers?: Record<string, unknown>) {
+function gatedGraph(workerId: string, approvers?: Record<string, unknown>, prompt = "Send it") {
   return {
     start: "review",
     nodes: [
@@ -72,7 +75,7 @@ function gatedGraph(workerId: string, approvers?: Record<string, unknown>) {
         label: "Release review",
         ...(approvers && { approvers }),
       },
-      { id: "send", type: "worker", prompt: "Send it", worker_id: workerId },
+      { id: "send", type: "worker", prompt, worker_id: workerId },
     ],
     edges: [{ from: "review", to: "send", condition: { type: "always" } }],
   };
@@ -100,6 +103,22 @@ async function pendingApproval(runId: string): Promise<AtlasApproval> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error(`run ${runId} never parked at its gate`);
+}
+
+async function until(condition: () => boolean | Promise<boolean>, what: string): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (await condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+/** The errors of the `send` attempts that have failed, oldest attempt first. */
+function sendErrors(detail: AtlasWorkflowRunDetail): (string | null)[] {
+  return detail.nodes
+    .filter((node) => node.node_key === "send" && node.state === "failed")
+    .sort((a, b) => a.attempt - b.attempt)
+    .map((node) => node.error);
 }
 
 async function registerWorker(name: string, extra: { role?: string } = {}) {
@@ -277,6 +296,51 @@ describe.skipIf(!available)("Atlas G4 gate-required workers (U2)", () => {
     }
     expect(nodeError).toBe("worker_gate_required");
     expect(explainGateRequiredError(nodeError)).toMatch(/qualifying approval/);
+  });
+
+  it("refuses to send a step again after it failed while its run was paused", async () => {
+    // Atlas keeps a guarded visit's attempts when the step fails on a paused run, so resuming
+    // would repeat dispatched work under the same approval: G4's recovery-replay refusal.
+    const stub = await startStubWorker();
+    try {
+      const held = await atlasUpsertWorker(adminToken, { name: "Replay", base_url: stub.origin });
+      await atlasSetWorkerGateRequired(adminToken, held.id, true);
+      const saved = await atlasCreateWorkflow(
+        adminToken,
+        workflow(
+          "U2 recovery replay",
+          gatedGraph(held.id, GUARD, "stub:count=1;interval=0;hold;nodone"),
+        ),
+      );
+      const run = await atlasStartWorkflowRun(adminToken, {
+        workflowDefinitionId: saved.id,
+        input: {},
+        executionMode: "production",
+      });
+      await atlasDecideApproval(approverToken, (await pendingApproval(run.id)).id, {
+        kind: "approve",
+      });
+      await until(() => stub.runsServed() === 1, "the first dispatch");
+
+      await atlasRunAction(adminToken, run.id, "pause");
+      stub.release(); // the held stream ends without [DONE]: the step fails on a paused run
+      await until(async () => {
+        const detail = await atlasGetWorkflowRun(adminToken, run.id);
+        return detail.run.state === "paused" && sendErrors(detail).length === 1;
+      }, "the paused failure");
+
+      await atlasRunAction(adminToken, run.id, "resume");
+      let errors: (string | null)[] = [];
+      await until(async () => {
+        errors = sendErrors(await atlasGetWorkflowRun(adminToken, run.id));
+        return errors.length === 2 || stub.runsServed() > 1; // a re-dispatch fails fast below
+      }, "the second attempt");
+      expect(stub.runsServed()).toBe(1); // refused before it reached the worker
+      expect(errors[1]).toBe("worker_gate_required_recovery_replay");
+      expect(explainGateRequiredError(errors[1])).toMatch(/already dispatched once/);
+    } finally {
+      await stub.close();
+    }
   });
 
   it("refuses AI help from a marked builder as a worker setting, not a role problem", async () => {

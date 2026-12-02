@@ -61,9 +61,9 @@ test("job detail streams a running job, shows its handoff, and links its artifac
 }) => {
   // Signed in first, so the job's running window is spent on the page, not on the login.
   await signIn(page);
-  // One frame, then 12 s of silence: long enough to be observed running.
+  // Held until released below, so it is observed running however slowly the page loads.
   const submitted = await atlas("POST", "/api/jobs", {
-    prompt: "stub:count=1;interval=0;stall=12000",
+    prompt: "stub:count=1;interval=0;hold",
     worker_id: stubWorkerId,
     handoff: { enabled: true, worker_id: stubWorkerId, prompt: "Follow up on {result}" },
   });
@@ -84,6 +84,8 @@ test("job detail streams a running job, shows its handoff, and links its artifac
     new RegExp(`job=${jobId}`),
   );
 
+  await expect.poll(() => stub.holding(), { timeout: 15_000 }).toBeGreaterThan(0);
+  stub.release();
   // Once Atlas finishes the job the stream closes, the persisted state takes over, and the
   // handoff's follow-up job appears.
   await expect(pane.getByTestId(`job-stream-${jobId}`)).toHaveCount(0, { timeout: 30_000 });

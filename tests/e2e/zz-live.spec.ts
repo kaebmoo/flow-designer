@@ -11,6 +11,10 @@
  * every assertion is a condition poll with a bounded deadline (Playwright's `expect` retries),
  * and what it polls for is Atlas state as the UI renders it.
  *
+ * A case that must see the job running holds the stub (`hold`) and ends it with `releaseHeld()`.
+ * A timed stream raced the page load and flaked: the job could finish before a slow page saw it
+ * running.
+ *
  * The `zz-` prefix is load-bearing: Playwright runs spec files in name order with one worker,
  * and `reads.spec.ts` asserts on *exactly* the globally-seeded rows. This file registers an
  * extra worker and extra workflows in the shared Atlas, so — like `runs.spec.ts` and
@@ -55,6 +59,18 @@ test.beforeAll(async ({ request }) => {
 test.afterAll(async () => {
   await stub?.close();
 });
+
+// A case that failed before its release must not leave its job running for the next one.
+test.afterEach(() => stub.release());
+
+/**
+ * Ends the held stream once the stub really holds it. A live-log row does not prove that:
+ * Atlas logs `route` and `running` before it dials the worker.
+ */
+async function releaseHeld() {
+  await expect.poll(() => stub.holding(), { timeout: 15_000 }).toBeGreaterThan(0);
+  stub.release();
+}
 
 let workflowCounter = 0;
 
@@ -137,8 +153,7 @@ test.describe("live run detail", () => {
     page,
     request,
   }) => {
-    // ~8 s of genuine execution: long enough to watch, bounded enough for CI.
-    const runId = await startStubRun(request, "stub:count=20;interval=400");
+    const runId = await startStubRun(request, "stub:count=3;interval=100;hold");
     await openRun(page, runId);
 
     // The node lights up as running from Atlas's runtime record — reached via per-job SSE
@@ -157,6 +172,7 @@ test.describe("live run detail", () => {
     });
 
     // And it settles as succeeded when Atlas says so.
+    await releaseHeld();
     await expect(canvasNode(page, "succeeded")).toBeVisible({ timeout: 30_000 });
   });
 
@@ -164,7 +180,7 @@ test.describe("live run detail", () => {
     page,
     request,
   }) => {
-    const runId = await startStubRun(request, "stub:count=25;interval=400");
+    const runId = await startStubRun(request, "stub:count=3;interval=100;hold");
     await openRun(page, runId);
     await expect(canvasNode(page, "running")).toBeVisible({ timeout: 15_000 });
 
@@ -185,6 +201,7 @@ test.describe("live run detail", () => {
     });
 
     // After completion the historical view is still correct.
+    await releaseHeld();
     await expect(canvasNode(page, "succeeded")).toBeVisible({ timeout: 30_000 });
     await page.reload();
     await page.locator('[data-hydrated="true"]').waitFor({ state: "attached" });
@@ -194,8 +211,8 @@ test.describe("live run detail", () => {
 
   test("a long stream stays bounded in the DOM", async ({ page, request }) => {
     // 600 events exceed the 500-event state cap and the 150-row render cap while the job is
-    // still running (600 × 20 ms ≈ 12 s of stream time).
-    const runId = await startStubRun(request, "stub:count=600;interval=20");
+    // still running: it holds until released below.
+    const runId = await startStubRun(request, "stub:count=600;interval=20;hold");
     await openRun(page, runId);
 
     const logRows = page.getByTestId("live-log").locator("li");
@@ -207,6 +224,7 @@ test.describe("live run detail", () => {
     // Bounded DOM: never more rows than the render cap, however many events streamed.
     expect(await logRows.count()).toBeLessThanOrEqual(150);
 
+    await releaseHeld();
     await expect(canvasNode(page, "succeeded")).toBeVisible({ timeout: 30_000 });
   });
 
@@ -214,9 +232,10 @@ test.describe("live run detail", () => {
     page,
     request,
   }) => {
-    // One quick frame, then 25 s without a domain event. Atlas sends a 15 s comment keepalive,
-    // so transport health must stay live even though the timeline remains unchanged.
-    const runId = await startStubRun(request, "stub:count=1;interval=0;stall=25000");
+    // One quick frame, then 20 s without a domain event. Atlas sends a 15 s comment keepalive,
+    // so transport health must stay live even though the timeline remains unchanged. 20 s, not
+    // more: Atlas fails a worker stream that is silent for 30 s (`ATLAS_LIMITATIONS.md`).
+    const runId = await startStubRun(request, "stub:count=1;interval=0;stall=20000");
     await openRun(page, runId);
     await expect(canvasNode(page, "running")).toBeVisible({ timeout: 15_000 });
 
@@ -424,8 +443,8 @@ test.describe("live run detail", () => {
     page,
     request,
   }) => {
-    // Slow enough that the page is open, and the table is empty, well before the node finishes.
-    const runId = await startStubRun(request, "stub:count=15;interval=400");
+    // Held, so the page is open and the table empty before the node can finish.
+    const runId = await startStubRun(request, "stub:count=3;interval=100;hold");
     await openRun(page, runId);
 
     const artifacts = page
@@ -437,6 +456,7 @@ test.describe("live run detail", () => {
     await expect(artifacts.getByText("This run produced no artifacts.")).toBeVisible();
 
     // The stub's node declares `outputs: ["report"]`, so a successful run writes that key.
+    await releaseHeld();
     await expect(canvasNode(page, "succeeded")).toBeVisible({ timeout: 45_000 });
     await expect(artifacts.getByText("report", { exact: true })).toBeVisible({ timeout: 20_000 });
 

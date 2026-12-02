@@ -1064,3 +1064,41 @@ At the owner's request, the three items left as found by the trigger focus fix.
       existing warnings), format, typecheck, scan:bundle, build, `test` (732), `test:contract`
       (201, 3 skipped), `test:e2e` (180).
 - [x] Owner confirmed the gate (2026-12-02).
+
+## Test-gap close-out: recovery replay and the live-spec flake (2026-12-02)
+
+- [x] `worker_gate_required_recovery_replay` reached for real: the tenth case in
+      `tests/contract/g4-adoption.contract.test.ts` (a guarded step fails while its run is
+      paused; resuming gets Atlas's replay refusal on the node, before any second dispatch).
+- [x] Stub `hold` / `release()` / `holding()` in `tests/fixtures/thclaws-stub.ts`. A release ends
+      every request that had arrived by then, held yet or not, and a held stream sends an SSE
+      comment every 10 s so Atlas's 30 s read timeout does not fail it.
+- [x] `zz-live` (four cases) and `zz-jobs-live` hold the job and release only once the stub
+      holds the request; `zz-live` releases after every test. The quiet-stream stall is 20 s.
+- [x] e2e keeps a Mac awake (`caffeinate -i -s -w <runner pid>`, macOS only). Checked: it holds
+      `PreventUserIdleSystemSleep` and `PreventSystemSleep`, and exits with the runner.
+- [x] `ATLAS_LIMITATIONS.md`: P2, a worker stream silent for 30 s fails its job.
+- [x] Mutation tests:
+  - replay copy not explained: red
+  - release only ending streams already holding (the first draft's race): red
+  - no hold keepalive: red in a 40 s probe, with Atlas's "cannot read from timed out object"
+  - `holding()` stuck at 0: red in both live specs
+  - hold ignored: red in two `zz-live` cases and in `zz-jobs-live`
+  - one `release` removed: red
+  - Two of these did not go red, and that is recorded rather than hidden. With the hold
+    ignored, the contract case and two `zz-live` cases still passed, on Atlas's own latency
+    (about 170 ms from dispatch to failure). That is the race the hold removes, not a check
+    the hold adds.
+- [x] Independent review, two passes:
+  - pass 1: 2 medium, 4 low; all fixed except duplicated poll helpers (older code, left)
+  - pass 2: no medium or high; 2 low, both fixed (assertion order, quiet-stream margin)
+- [x] Full gate green against `163a943`:
+  - `lint` (0 errors; 12 existing warnings)
+  - `format:check`, `typecheck`, `scan:bundle`, `build`
+  - `test` (732)
+  - `test:contract` (202, 3 skipped)
+  - `test:e2e` (180, in 4.9 min, one pass, no re-run)
+- [ ] Reported, not changed: the quiet-stream `not.toHaveText(/stale/)` passes on its first look.
+      A real check could fail on a possible stale flicker of up to 0.4 s (Atlas's 15 s heartbeat
+      is checked every 0.4 s; the client's stale threshold is also 15 s). Owner to decide.
+- [ ] Owner confirms the gate.

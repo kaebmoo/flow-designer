@@ -678,6 +678,24 @@ Frontend consequence:
   `failed` and assert the fail-closed start rejection, because a blocked row cannot be
   manufactured against a fixed-allowlist instance.
 
+### P2 — A worker stream silent for 30 s fails its job
+
+Found on 2026-12-02 against `163a943`, while giving the test stub a `hold`. `iter_sse`
+(`atlas/thclaws_client.py`) catches a socket read timeout and continues, and its comment calls
+that "just a tick to re-check the deadline". In CPython it is not: once a socket read times out,
+every later read raises `cannot read from timed out object`. A job whose worker sends no byte for
+`ATLAS_REQUEST_TIMEOUT` (default 30 s) therefore fails with that error, even when the worker is
+still working. Reproduced with the stub. A stream that sends an SSE comment line at least every
+30 s is unaffected. Not checked against a real thClaws worker, which may already send keepalives.
+
+Frontend consequence: none in the UI; the job shows Atlas's error. The e2e stub's `hold` writes
+a comment every 10 s for this reason.
+
+Backend follow-up:
+
+- Track the stream deadline without letting a socket timeout end the read, or raise a clear
+  "worker silent for N s" error instead of the CPython one.
+
 ## Exit criteria for revisiting scale
 
 Move the architecture discussion back to Atlas before claiming higher scale when any of these become true:
