@@ -145,8 +145,8 @@ which shows both on one **Fleet** view).
 
 ### Workers
 
-**Workers** lists name, base URL, role, tags, agent version (or "not
-polled"), last error, status, and last seen. Managing workers (add/edit/
+**Workers** lists name, base URL, role, human gate, tags, agent version (or
+"not polled"), last error, status, and last seen. Managing workers (add/edit/
 delete) needs the Atlas `admin` role; polling needs `admin` or `operator` — a
 disabled button always shows why (e.g. "Adding, editing, and removing workers
 requires the Atlas admin role — yours is viewer.").
@@ -163,6 +163,17 @@ URL that belongs to another worker is a hard block.
 
 **Delete worker** previews which workspaces would cascade-delete with it (or
 confirms none do) before the delete button becomes clickable.
+
+**Human gate** shows whether Atlas sends the worker work only right after an
+approval (`gate_required`): **Required** (with a shield icon), **Not
+required**, or **not reported** on an Atlas without gate-required workers. An
+admin changes it with **Require** or **Clear**, behind a confirmation. Once it
+is required, Atlas dispatches to the worker only from a workflow node placed
+directly after an approval gate that restricts who decides and excludes the
+requester, or after a single **All branches** join fed only by such gates.
+Ad-hoc jobs, route previews and AI help that would use the worker are refused,
+work already admitted finishes, and Atlas records every change in the audit
+log.
 
 ### Workspaces
 
@@ -301,10 +312,28 @@ Inspector fields, by node kind:
 - **Human decision**: the section title switches between **Request approval**
   and **Ask for a choice** depending on whether choices are added. Fields:
   **Label**, **Reason**, a **Choices** list (**Add choice**, per-choice
-  id/label, remove button). Fixed note: Atlas has no per-gate approver list
-  and no gate timeout — the only time bound is the workflow's `max_minutes`.
+  id/label, remove button), and **Restrict who decides** (`approvers`). Off,
+  anyone with `approvals.decide` decides. On, tick **Roles** (Admin, Operator,
+  Approver), type **Users** (one exact username per line), or both, and
+  set **Exclude the requester**: whoever started the run, including by firing
+  its trigger, then cannot decide or override it. A gate guarding a worker
+  that requires a human gate needs both. Fixed note: Atlas has no gate
+  timeout, and `max_minutes` does not count the wait.
 
 Every node has a **Delete node** action, with its own confirmation.
+
+If a node uses a worker that requires a human gate and no qualifying gate
+comes right before it, Atlas refuses the save and **Check against Atlas**,
+and the editor shows the reason on that node, for example "the approval gate
+before it must restrict who decides and exclude the requester." A pack import
+is refused the same way, with the reason in the import dialog.
+
+A save that leaves the graph and policy as stored, such as a rename or a move
+to draft or disabled, is not re-checked against gate-required workers unless
+it makes the workflow active, so a stale workflow can still be taken out of
+service. To retire one whose named approver can no longer
+decide, change only its status: Atlas skips the approver check only for a
+status-only change.
 
 Six edge conditions, with the canvas's exact label:
 
@@ -528,6 +557,11 @@ Opening a run shows, in order:
   state.
 - A **Runtime nodes** table (node, job, attempt, duration, error, state) and
   a **Runtime edges** table (from, to, whether the condition matched).
+- A **Human gate required (node)** note when Atlas refused to dispatch a node
+  because its worker requires a human gate. Either the run's path to the node
+  does not qualify (`worker_gate_required`), or the step was already
+  dispatched once under its approval (`worker_gate_required_recovery_replay`).
+  Both need a new run.
 - **Approvals**: one row per gate reached, with **Approve** (or one button
   per choice) and a **Reject** confirmation ("Reject this gate and fail the
   run?" / **Reject and fail the run**). A decided gate shows its timestamp;
@@ -586,7 +620,8 @@ approver** instead of offering buttons Atlas would refuse (it audits every
 refused attempt). An admin gets **Admin override…**, which asks for the
 decision and a reason of 1–500 characters; Atlas records it as an override and
 keeps the reason in the audit log. When the gate excludes the run's requester,
-that person cannot override it either. A pending gate
+that person cannot override it either. Firing a trigger makes you the run's
+requester; the trigger's creator, shown on run detail, is provenance only. A pending gate
 that Atlas could staff with nobody shows **No eligible approver** with the
 same override, or the run can be cancelled. On an Atlas without gate
 approvers, the inbox lists every pending approval and says so.
@@ -598,7 +633,9 @@ workflow), Configuration (a summary; webhook rows also show the exact
 `POST /api/workflow-triggers/{id}/fire` path with a copy button), Fired
 (last/next), Last event (a single status pill plus error, if any — there is
 no expandable event-history list, unlike Atlas's own trigger cards), Enabled
-(switch), and row actions: Fire, Edit, Delete.
+(switch), and row actions: Fire, Edit, Delete. **Fire** asks for confirmation
+and says that you become the run's requester, so you cannot decide or
+override its gates that exclude the requester.
 
 The six trigger types are unchanged from Atlas's API: `manual`, `schedule`,
 `webhook`, `workflow_run_completed`, `artifact_created`,

@@ -584,6 +584,37 @@ at Atlas `163a943`:
   `system:trigger`. The requester is never returned; the run's `trigger` receipt is
   provenance only.
 
+Adopted in flow-designer (U2):
+
+- `readGateRefusal` (`src/lib/gate-refusals.ts`), called from `atlasRequest`, turns the 403
+  into its own error kind `gate_required` (code `worker_gate_required`), so no surface presents
+  it as a role problem. The two 400s (`workflow_worker_gate_required`, and G1's
+  `invalid_gate_approvers` with `unknown_user`, `inactive_user`, `user_cannot_decide`,
+  `role_cannot_decide`, `invalid_shape`) stay `validation` with a code and copy for each
+  `reason`. Their message starts "workflow node <key> ", so the editor anchors it to that node
+  as it does Atlas's own validator sentences.
+- The gate inspector reads and writes `approvers` and keeps their nested key presence on a
+  round trip (one username per line, since Atlas allows a comma in a username). A graph whose
+  selectors the model does not understand still fails closed.
+- The editor omits `graph` and `policy` from its PUT when they equal what it loaded or last
+  saved and Atlas has not moved since, so Atlas keeps its stored bytes. Re-sending the
+  editor's normalised form (an implicit edge condition written out, say) would count as a
+  content change and make Atlas G4 re-check every gate-required pin. When the only change is
+  a status of `draft` or `disabled`, the save is Atlas's status-only PUT (`status` and
+  `expected_version` alone, `atlasDemoteWorkflow`), which also skips the G1 approver checks.
+  Together they keep a stale workflow demotable (ADR 0003 status-only rule, ADR 0004
+  decision 3). The editor compares gate selectors by meaning (`comparableGraphJson`: sorted
+  lists, no empty list or false `exclude_requester`), so a touched and reverted field is not a
+  change.
+- Fleet shows `gate_required` (null on an Atlas before G4, shown as "not reported") and lets
+  an admin set it through `setWorkerGateRequiredFn` behind a confirmation.
+- Run detail explains `worker_gate_required` and
+  `worker_gate_required_recovery_replay` next to Atlas's raw error, only when the error is
+  exactly that code: worker text that mentions it is not Atlas's refusal.
+- The trigger Fire confirmation says the firer becomes the run's requester. Contract fixtures
+  were checked: none assumed `system:trigger` for an API fire.
+- Contract: `tests/contract/g4-adoption.contract.test.ts` (9 cases against `163a943`).
+
 ## Error and auth contract
 
 - `401`: clear/revalidate the flow-designer session and redirect to `/auth`.

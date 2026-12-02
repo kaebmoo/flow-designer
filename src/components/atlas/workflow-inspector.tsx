@@ -2,9 +2,9 @@
  * The inspectors: one for a node, one for an edge, one for the workflow policy.
  *
  * Every field here maps to a field Atlas's schema declares. That is the whole design rule —
- * the scaffold this replaces had inputs for an expression evaluator, per-gate approvers, a
- * gate timeout, a loop collection, and a fan-out branch count, none of which exist anywhere in
- * Atlas. A field with no Atlas counterpart is worse than a missing feature: an operator fills
+ * the scaffold this replaces had inputs for an expression evaluator, a gate timeout, a loop
+ * collection, and a fan-out branch count, none of which exist anywhere in Atlas. (Per-gate
+ * approvers do since Atlas G1, and the gate inspector edits them.) A field with no Atlas counterpart is worse than a missing feature: an operator fills
  * it in, saves successfully, and believes something is configured.
  *
  * Conditions live in the *edge* inspector because that is where Atlas keeps them. There is no
@@ -13,12 +13,13 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronRight, Clock, Lightbulb } from "lucide-react";
 
 import { workersQuery, workspacesQuery } from "@/lib/atlas-queries";
 import { useTestApprovalWebhook } from "@/lib/atlas-mutations";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -34,7 +35,9 @@ import {
   hasLoopGuard,
   isConnectionAllowed,
   isIdentifier,
+  GATE_APPROVER_ROLES,
   type ConditionType,
+  type GateApprovers,
   type GraphCondition,
   type GraphEdge,
   type GraphNode,
@@ -48,6 +51,7 @@ import {
   type WorkflowPolicy,
 } from "@/lib/workflow-graph";
 import { counted } from "@/lib/plural";
+import { roleLabel } from "@/lib/atlas-mappers";
 import { NODE_PRESENTATION } from "./workflow-node-presentation";
 
 export type WorkflowDefaultReply = JsonObject | null | undefined;
@@ -895,16 +899,15 @@ function HumanGateFields({
         />
       </Field>
 
+      <GateApproverFields node={node} onChange={onChange} />
+
       {/*
-        Atlas has no per-gate approver and no gate timeout. Anyone holding `approvals.decide`
-        can decide any pending approval, and a gate waits indefinitely. The scaffold offered
-        fields for both; saying so plainly is better than a field that quietly does nothing.
+        Atlas has no gate timeout: a gate waits indefinitely. The scaffold offered a field for
+        it; saying so plainly is better than a field that quietly does nothing.
       */}
       <p className="rounded-md border border-border bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
-        Atlas has no per-gate approver list and no gate timeout. Anyone with the
-        <code className="mx-1 font-mono">approvals.decide</code> permission can decide this, and the
-        run waits until someone does. The only time bound is the policy&apos;s{" "}
-        <code className="font-mono">max_minutes</code>.
+        Atlas has no gate timeout: the run waits until someone decides, and the policy&apos;s{" "}
+        <code className="font-mono">max_minutes</code> does not count that wait.
       </p>
 
       <div className="space-y-2">
@@ -967,6 +970,138 @@ function HumanGateFields({
         ))}
       </div>
     </Section>
+  );
+}
+
+/**
+ * Splits the users field: one username per line, trimmed, blanks dropped. Not commas: Atlas
+ * allows a comma inside a username.
+ */
+function parseApproverUsers(text: string): string[] {
+  return text
+    .split("\n")
+    .map((user) => user.trim())
+    .filter((user) => user.length > 0);
+}
+
+/**
+ * The gate's Atlas G1 `approvers` (ADR 0003). Atlas resolves the names and roles when the gate
+ * is reached and alone decides who is eligible; this only writes the selectors.
+ */
+function GateApproverFields({
+  node,
+  onChange,
+}: {
+  node: HumanGateNode;
+  onChange: (next: GraphNode) => void;
+}) {
+  const approvers = node.approvers;
+  const restricted = approvers !== undefined;
+  const modelUsers = approvers?.users ?? [];
+  const modelKey = JSON.stringify(modelUsers);
+  // The raw text, tagged with the list it produced. Undo, redo or turning the restriction off
+  // and on replaces the list from outside this field: follow it once per change. Comparing the
+  // tag, not a re-parse of the text, keeps this from looping on a stored name the parser would
+  // not reproduce (a padded name from before G1, say).
+  const [users, setUsers] = useState({ key: modelKey, text: modelUsers.join("\n") });
+  if (users.key !== modelKey) setUsers({ key: modelKey, text: modelUsers.join("\n") });
+  const restrictId = useId();
+  const restrictHintId = useId();
+  const excludeId = useId();
+  const excludeHintId = useId();
+  const update = (next: GateApprovers | undefined) => onChange({ ...node, approvers: next });
+  const roles = approvers?.roles ?? [];
+
+  return (
+    <div className="space-y-3 rounded-md border border-border p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor={restrictId} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+            Restrict who decides
+            <code className="font-mono text-[10px] font-normal text-muted-foreground">
+              approvers
+            </code>
+          </Label>
+          <p id={restrictHintId} className="text-[11px] text-muted-foreground">
+            {restricted
+              ? "Only the roles and users below may decide. An admin outside them can decide only as a reasoned override."
+              : "Off: anyone with the approvals.decide permission can decide this gate."}
+          </p>
+        </div>
+        <Switch
+          id={restrictId}
+          aria-describedby={restrictHintId}
+          checked={restricted}
+          onCheckedChange={(checked) =>
+            update(checked ? { roles: ["approver"], exclude_requester: true } : undefined)
+          }
+        />
+      </div>
+
+      {restricted ? (
+        <>
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-medium text-foreground">Roles</legend>
+            {GATE_APPROVER_ROLES.map((role) => (
+              <label key={role} className="flex items-center gap-2 text-xs">
+                <Checkbox
+                  checked={roles.includes(role)}
+                  onCheckedChange={(checked) => {
+                    const next =
+                      checked === true
+                        ? [...roles.filter((r) => r !== role), role]
+                        : roles.filter((r) => r !== role);
+                    update({ ...approvers, roles: next.length > 0 ? next : undefined });
+                  }}
+                />
+                {roleLabel(role)}
+              </label>
+            ))}
+          </fieldset>
+
+          <Field
+            label="Users"
+            code="users"
+            hint="One exact Atlas username per line. Atlas checks that each known account may decide; that every name exists and is active, it checks for an active workflow, on Check against Atlas and on pack import."
+          >
+            <Textarea
+              value={users.text}
+              rows={3}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => {
+                const next = parseApproverUsers(event.target.value);
+                setUsers({ key: JSON.stringify(next), text: event.target.value });
+                update({ ...approvers, users: next.length > 0 ? next : undefined });
+              }}
+              className="font-mono text-xs"
+            />
+          </Field>
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label htmlFor={excludeId} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                Exclude the requester
+                <code className="font-mono text-[10px] font-normal text-muted-foreground">
+                  exclude_requester
+                </code>
+              </Label>
+              <p id={excludeHintId} className="text-[11px] text-muted-foreground">
+                Whoever started the run, including by firing its trigger here or through the API,
+                cannot decide or override this gate. A gate that guards a worker requiring a human
+                gate needs this.
+              </p>
+            </div>
+            <Switch
+              id={excludeId}
+              aria-describedby={excludeHintId}
+              checked={approvers.exclude_requester === true}
+              onCheckedChange={(checked) => update({ ...approvers, exclude_requester: checked })}
+            />
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 

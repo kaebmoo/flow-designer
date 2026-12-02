@@ -56,12 +56,14 @@ import {
   atlasListWorkflowTriggers,
   atlasPollAllWorkers,
   atlasPollWorker,
+  atlasSetWorkerGateRequired,
   atlasRenameApiToken,
   atlasRetryDelivery,
   atlasRevokeApiToken,
   atlasRunAction,
   atlasStartWorkflowRun,
   atlasUpdateUser,
+  atlasDemoteWorkflow,
   atlasUpdateWorkflow,
   atlasUpdateWorkflowTrigger,
   atlasUpsertWorker,
@@ -772,6 +774,7 @@ export const saveWorkflowFn = createServerFn({ method: "POST" })
     // Omitted preserves Atlas's stored status; the editor always sends its loaded value.
     status: optionalWorkflowStatus(data),
     expectedVersion: optionalWorkflowVersion(data),
+    statusOnly: field(data, "statusOnly") === true,
     graph: field(data, "graph"),
     policy: field(data, "policy"),
     defaultReply: optionalDefaultReply(data),
@@ -780,14 +783,26 @@ export const saveWorkflowFn = createServerFn({ method: "POST" })
   .handler(
     async ({ data }): Promise<SaveResult<WorkflowEditableView>> =>
       saveMutation(async (token) => {
-        const accepted = acceptGraph(data.graph, data.policy);
+        if (data.statusOnly) {
+          if (data.status !== "draft" && data.status !== "disabled") {
+            throw new Error("A status-only save takes a workflow to draft or disabled.");
+          }
+          return toWorkflowEditableView(
+            await atlasDemoteWorkflow(token, data.workflowId, data.status, data.expectedVersion),
+          );
+        }
+        // Both omitted means the editor did not change them: Atlas keeps what it stores.
+        const accepted =
+          data.graph === undefined && data.policy === undefined
+            ? undefined
+            : acceptGraph(data.graph, data.policy);
         return toWorkflowEditableView(
           await atlasUpdateWorkflow(token, data.workflowId, {
             name: data.name,
             description: data.description,
             status: data.status,
-            graph: accepted.graph,
-            policy: accepted.policy,
+            graph: accepted?.graph,
+            policy: accepted?.policy,
             default_reply: data.defaultReply,
             interface: data.interface,
             expected_version: data.expectedVersion,
@@ -1190,6 +1205,21 @@ export const pollWorkerFn = createServerFn({ method: "POST" })
   .handler(
     async ({ data: workerId }): Promise<AtlasResult<WorkerView>> =>
       mutate(async (token) => toWorkerView(await atlasPollWorker(token, workerId))),
+  );
+
+/** `POST /api/workers/{id}/gate-required` — admin only; Atlas enforces it and audits a change. */
+export const setWorkerGateRequiredFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    const workerId = requiredId(data, "workerId");
+    const gateRequired = field(data, "gateRequired");
+    if (typeof gateRequired !== "boolean") throw new Error("gateRequired must be a boolean.");
+    return { workerId, gateRequired };
+  })
+  .handler(
+    async ({ data }): Promise<AtlasResult<WorkerView>> =>
+      mutate(async (token) =>
+        toWorkerView(await atlasSetWorkerGateRequired(token, data.workerId, data.gateRequired)),
+      ),
   );
 
 /** `POST /api/workers/poll` — Atlas polls every worker sequentially, so this is slow by nature. */

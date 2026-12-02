@@ -94,6 +94,7 @@ export type AtlasErrorKind =
   | "validation" // 400/422 — request rejected
   | "unauthorized" // 401 — no session, or the bearer is expired/revoked
   | "forbidden" // 403 — authenticated but the role lacks the permission
+  | "gate_required" // 403 worker_gate_required — a worker setting (Atlas G4), never a role problem
   | "not_found" // 404
   | "conflict" // 409
   | "rate_limited" // 429
@@ -157,6 +158,8 @@ export interface AtlasWorker {
   updated_at: string;
   sync_mode: string;
   token_set: boolean;
+  /** Atlas G4 (ADR 0004): always a boolean there; absent from an Atlas before G4. */
+  gate_required?: boolean;
 }
 
 /** `GET /api/workspaces/{id}` (`atlas/app.py:471`). */

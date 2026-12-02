@@ -859,3 +859,91 @@ Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U1 and A
 - [x] Owner confirmed the U1 gate (2026-12-01).
 - [ ] Tick in the Atlas repository later: plan §5 row U1, one `PROGRESS.md` row and one
       `CHANGELOG.md` Unreleased entry.
+
+## Governance proof U2 — adopt G1 + G4 (2026-12-02)
+
+Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U2, ADR 0003 and
+ADR 0004, verified against Atlas `163a943`.
+
+- [x] The gate inspector edits `approvers` (users, roles, exclude requester) in place of the
+      "no approver" notice; the deadline half stays documented.
+- [x] The Users page offers the `approver` role.
+- [x] Fleet shows `gate_required`, and an admin sets it behind a confirmation; Atlas audits it.
+- [x] Atlas's validation error for an unguarded node surfaces next to that node.
+- [x] `403 worker_gate_required` and `400 workflow_worker_gate_required` have their own
+      states; pack import and AI help no longer present them as a role problem. Each of the
+      six `reason` codes has its own copy.
+- [x] Run detail explains `worker_gate_required` and `worker_gate_required_recovery_replay`
+      (the exact code only).
+- [x] Decision 12: the firer is the requester; the trigger creator is never presented as one.
+- [x] `BACKEND_INTEGRATION.md` and `ATLAS_LIMITATIONS.md` updated (approver part of the P2
+      item resolved, deadline part open; new P3 on the private requester).
+- [x] Contract tests requalified against `163a943`: the existing suite passed unchanged
+      before U2.
+- [x] Tests:
+  - [x] Unit: `tests/unit/g4-adoption.test.ts` (34).
+  - [x] Contract: `tests/contract/g4-adoption.contract.test.ts` (9 against `163a943`).
+  - [x] E2E: `tests/e2e/g4-adoption.spec.ts` (9):
+    - an admin creates an approver account
+    - Fleet requires and clears a human gate
+    - the gate inspector edits approvers, and the unguarded-node refusal lands on the node
+    - run detail explains a refused node
+    - stored names stay whole, and a reverted edit is no change
+    - a status-only save disables a workflow whose named approver lost the right to decide
+    - a renamed and disabled stale workflow saves without resending its graph
+    - a status-only save disables a workflow whose stored graph fails a local check
+    - AI help names a marked builder as a worker setting, with Atlas's detail
+- [x] Mutation tests (each turned its test red, then was restored):
+  - drop the refusal wiring
+  - report the refusal as `forbidden`
+  - unanchor the node message
+  - refuse `approvers` in the parser
+  - drop an explicit `exclude_requester: false`
+  - normalise absent users
+  - read an absent flag as false
+  - the setter always sends true
+  - explain a replay as a plain refusal
+  - read inherited reason copy
+  - skip the duplicate check
+  - a dead exclude switch
+  - generic builder-refusal copy
+  - a hidden run note
+  - a Fleet dialog that always requires
+  - accept a non-boolean exclude
+  - accept empty selectors
+  - resend an unchanged graph
+  - split names on commas
+  - tell AI help to simplify on a G4 400
+  - explain any mention of the code
+  - no status-only PUT
+  - compare selectors byte for byte
+  - a demotion body that carries the name
+  - a status-only save that ignores a rename
+  - a status-only activation
+  - local issues block a demotion
+  - AI assists hide Atlas's detail
+- [x] Docs:
+  - `BACKEND_INTEGRATION.md`
+  - `ATLAS_LIMITATIONS.md`
+  - the EN/TH web user guides: Fleet, gate inspector, runs, approvals and triggers
+- [x] Contract harness: removing the temp directory retries on `ENOTEMPTY`, because Atlas can
+      still be writing just after `SIGTERM`.
+- [x] Full gate green against `163a943`:
+  - `lint` (0 errors; 12 existing warnings)
+  - `format:check`, `typecheck`, `scan:bundle`, `build`
+  - `test` (718)
+  - `test:contract` (197, 3 skipped)
+  - `test:e2e`: 170 passed in the full run. `zz-live`'s mid-run refresh test timed out while
+    the Mac slept partway through, then passed 8/8 when the spec was re-run awake (171 in all)
+- [x] Independent review until clean:
+  - pass 1: 2 medium, 3 low
+  - pass 2: 1 medium, 3 low
+  - pass 3: 2 medium, 3 low; one medium was a lost-update bug older than U2, reported instead
+    of fixed
+  - pass 4: 1 medium, 6 low
+  - pass 5: 6 low
+  - pass 6: clean apart from one low doc gap, fixed
+  - every other finding fixed
+- [ ] Owner confirms the U2 gate.
+- [ ] Tick in the Atlas repository later: plan §5 row U2, one `PROGRESS.md` row and one
+      `CHANGELOG.md` Unreleased entry.

@@ -638,6 +638,8 @@ function TriggersPage() {
             <AlertDialogDescription>
               This starts a real run of &ldquo;{pendingFire?.name}&rdquo;. Atlas has no idempotency
               key on the fire endpoint, so each confirmation is a separate run — there is no undo.
+              You become the run&apos;s requester, so you cannot decide or override any of its gates
+              that exclude the requester.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -194,6 +194,8 @@ export function describeAtlasError(error: ClientAtlasError): ErrorPresentation {
           "Your Atlas role does not permit this action. Ask an administrator if you need access.",
         retryable: false,
       };
+    case "gate_required":
+      return { title: "Worker needs a human gate", description: error.message, retryable: false };
     case "not_found":
       return {
         title: "Not found",
@@ -359,6 +361,11 @@ export interface WorkerView {
   syncMode: string;
   /** Whether Atlas holds a worker token. The token itself never leaves Atlas. */
   tokenSet: boolean;
+  /**
+   * Atlas G4: work reaches this worker only right after an approved human gate. Null when the
+   * Atlas predates G4 and reports no flag, so the UI can say so instead of claiming false.
+   */
+  gateRequired: boolean | null;
 }
 
 /**
@@ -391,6 +398,7 @@ export function toWorkerView(worker: AtlasWorker): WorkerView {
     lastError: worker.last_error,
     syncMode: worker.sync_mode,
     tokenSet: worker.token_set,
+    gateRequired: typeof worker.gate_required === "boolean" ? worker.gate_required : null,
   };
 }
 

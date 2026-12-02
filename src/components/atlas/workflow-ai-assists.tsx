@@ -69,6 +69,18 @@ function AssistError({ error }: { error: unknown }) {
           Configure a worker tagged <code>workflow_builder</code>, then try again.
         </p>
       ) : null}
+      {details.detail ? (
+        // Atlas's own text (for a gate-required builder, the worker it refused), as in the
+        // draft dialog: collapsed, but one click away.
+        <details className="pl-5">
+          <summary className="cursor-pointer text-muted-foreground underline-offset-2 hover:underline">
+            Technical details
+          </summary>
+          <p className="mt-1 break-words font-mono text-[11px] text-muted-foreground">
+            {details.detail}
+          </p>
+        </details>
+      ) : null}
     </div>
   );
 }

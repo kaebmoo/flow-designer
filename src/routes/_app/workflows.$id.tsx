@@ -194,6 +194,13 @@ function WorkflowEditorRoute() {
   const onSave = (draft: WorkflowDraft) => {
     setValidation(null);
     setAtlasValidationIssues([]);
+    // A save that leaves the graph and policy as Atlas stores them omits both, so Atlas keeps
+    // its stored bytes: re-sending the editor's normalised form (an implicit edge condition
+    // written out, say) would count as a change and make Atlas G4 re-check every gate-required
+    // pin. A save that only takes the workflow out of service goes further and is Atlas's
+    // status-only PUT, the one that also skips G1 approver checks. Both keep a stale workflow
+    // demotable (ADR 0003 status-only rule, ADR 0004 decision 3).
+    const statusOnly = draft.statusOnly;
     save.mutate(
       {
         workflowId: id,
@@ -202,8 +209,9 @@ function WorkflowEditorRoute() {
         // Send only a valid closed-vocabulary value; a legacy stored status the operator
         // did not touch is omitted so the save cannot be rejected for a field they never saw.
         status: isWorkflowStatus(draft.status) ? draft.status : undefined,
-        graph: draft.graph,
-        policy: draft.policy,
+        statusOnly,
+        graph: draft.contentUnchanged ? undefined : draft.graph,
+        policy: draft.contentUnchanged ? undefined : draft.policy,
         defaultReply: draft.defaultReply,
         interface: draft.interface,
         expectedVersion: draft.expectedVersion,

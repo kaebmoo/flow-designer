@@ -147,8 +147,8 @@ Workers กับ Workspaces เป็นคนละหน้ากัน (ต�
 
 ### Workers
 
-**Workers** แสดงชื่อ, Base URL, role, tags, เวอร์ชัน agent (หรือ "not
-polled"), error ล่าสุด, สถานะ และเวลาที่เห็นล่าสุด การจัดการ worker
+**Workers** แสดงชื่อ, Base URL, role, human gate, tags, เวอร์ชัน agent (หรือ
+"not polled"), error ล่าสุด, สถานะ และเวลาที่เห็นล่าสุด การจัดการ worker
 (เพิ่ม/แก้ไข/ลบ) ต้องใช้ role `admin` ของ Atlas ส่วนการ poll ใช้ `admin` หรือ
 `operator` — ปุ่มที่กดไม่ได้จะบอกเหตุผลเสมอ (เช่น "Adding, editing, and
 removing workers requires the Atlas admin role — yours is viewer.")
@@ -165,6 +165,16 @@ name/role/tags ของตัวเดิม แต่ถ้าแก้ไข�
 
 **Delete worker** จะ preview ก่อนว่ามี workspace ใดจะถูกลบตามไปด้วย (หรือ
 ยืนยันว่าไม่มี) ก่อนที่ปุ่มลบจะกดได้
+
+คอลัมน์ **Human gate** บอกว่า Atlas จะส่งงานให้ worker นี้เฉพาะหลังการอนุมัติ
+หรือไม่ (`gate_required`): **Required** (มีไอคอนโล่), **Not required** หรือ
+**not reported** บน Atlas ที่ยังไม่มีระบบนี้ admin เปลี่ยนค่าได้ด้วยปุ่ม
+**Require** หรือ **Clear** ซึ่งต้องยืนยันก่อน เมื่อตั้งเป็น required แล้ว Atlas
+จะส่งงานให้ worker นี้เฉพาะจาก node ของ workflow ที่อยู่ถัดจาก gate อนุมัติที่
+จำกัดผู้ตัดสินและกันผู้เริ่ม run ไว้ หรือถัดจาก join แบบ **All branches** ตัวเดียว
+ที่รับเฉพาะจาก gate แบบนั้น job แบบ ad-hoc, route preview และ AI help ที่จะใช้
+worker นี้จะถูกปฏิเสธ งานที่รับไปแล้วทำต่อจนจบ และ Atlas บันทึกทุกการเปลี่ยนแปลง
+ลง audit log
 
 ### Workspaces
 
@@ -296,10 +306,25 @@ node มี 4 ชนิด แต่ละชนิดแสดงบน canvas 
 - **Human decision**: ชื่อ section จะสลับระหว่าง **Request approval** กับ
   **Ask for a choice** ตามว่ามีการเพิ่ม choice หรือไม่ ฟิลด์: **Label**,
   **Reason**, รายการ **Choices** (**Add choice**, กรอก id/label ต่อรายการ,
-  ปุ่มลบ) มีข้อความตายตัวว่า Atlas ไม่มีรายชื่อผู้อนุมัติต่อ gate และไม่มี
-  deadline — ข้อจำกัดเวลาเดียวที่มีคือ `max_minutes` ของ workflow
+  ปุ่มลบ) และ **Restrict who decides** (`approvers`) ถ้าปิดไว้ ใครที่มีสิทธิ์
+  `approvals.decide` ก็ตัดสินได้ ถ้าเปิด ให้ติ๊ก **Roles** (Admin, Operator,
+  Approver) หรือพิมพ์ **Users** (username ตรงตัว บรรทัดละหนึ่งชื่อ) หรือทั้งสองอย่าง
+  แล้วตั้ง **Exclude the requester** ผู้ที่เริ่ม run (รวมถึงผู้ที่ fire trigger)
+  จะตัดสินหรือ override gate นี้ไม่ได้ gate ที่คุ้มกัน worker ซึ่งต้องผ่าน
+  human gate ต้องตั้งทั้งสองอย่าง มีข้อความตายตัวว่า Atlas ไม่มี timeout ของ
+  gate และ `max_minutes` ไม่นับเวลาที่รอ
 
 ทุก node มีปุ่ม **Delete node** พร้อมยืนยันของตัวเอง
+
+ถ้า node ใช้ worker ที่ต้องผ่าน human gate แต่ไม่มี gate ที่เข้าเกณฑ์อยู่ข้างหน้า
+Atlas จะปฏิเสธการบันทึกและ **Check against Atlas** และตัวแก้ไขจะแสดงเหตุผลไว้ที่
+node นั้น เช่น "the approval gate before it must restrict who decides and exclude
+the requester." การ import pack ก็ถูกปฏิเสธแบบเดียวกัน โดยเหตุผลจะอยู่ในกล่อง import
+
+การบันทึกที่ไม่ได้เปลี่ยนกราฟและ policy เช่น เปลี่ยนชื่อ หรือเปลี่ยนเป็น draft
+หรือ disabled จะไม่ถูกตรวจซ้ำเรื่อง worker ที่ต้องผ่าน human gate เว้นแต่การบันทึกนั้นทำให้ workflow เป็น active จึงยังเอา workflow ที่ค้างอยู่ออกจากการใช้งานได้
+ถ้าจะปิด workflow ที่ผู้อนุมัติซึ่งระบุชื่อไว้ไม่มีสิทธิ์ตัดสินแล้ว ให้เปลี่ยนเฉพาะ
+สถานะอย่างเดียว เพราะ Atlas ข้ามการตรวจผู้อนุมัติให้เฉพาะการเปลี่ยนสถานะอย่างเดียว
 
 edge มีเงื่อนไข 6 แบบ พร้อมป้ายที่ canvas แสดงจริง:
 
@@ -516,6 +541,11 @@ duration, state กรองด้วย chip สถานะ (`all`, `running`,
   แทนที่จะเดาจากสถานะปัจจุบันของ workflow
 - ตาราง **Runtime nodes** (node, job, attempt, duration, error, state) และ
   ตาราง **Runtime edges** (from, to, เงื่อนไขตรงหรือไม่)
+- หมายเหตุ **Human gate required (node)** เมื่อ Atlas ไม่ยอมส่งงานของ node
+  เพราะ worker ต้องผ่าน human gate กรณีแรกคือเส้นทางของ run มาถึง node นี้โดย
+  ไม่เข้าเกณฑ์ (`worker_gate_required`) อีกกรณีคือขั้นนี้เคยถูกส่งไปแล้วครั้งหนึ่ง
+  ภายใต้การอนุมัติเดิม (`worker_gate_required_recovery_replay`) ทั้งสองกรณีต้อง
+  เริ่ม run ใหม่
 - **Approvals**: หนึ่งแถวต่อ gate ที่ไปถึง มีปุ่ม **Approve** (หรือปุ่มต่อ
   choice) และหน้ายืนยัน **Reject** ("Reject this gate and fail the run?" /
   **Reject and fail the run**) gate ที่ตัดสินแล้วจะโชว์เวลา ตัดสินซ้ำครั้งที่
@@ -569,7 +599,9 @@ role **approver** อ่านได้เท่ากับ viewer และต
 approver** แทนปุ่มที่ Atlas จะปฏิเสธ (Atlas บันทึกทุกครั้งที่ถูกปฏิเสธลง audit)
 สำหรับ admin จะมีปุ่ม **Admin override…** ให้เลือกการตัดสินใจและกรอกเหตุผลยาว
 1–500 ตัวอักษร Atlas บันทึกว่าเป็น override และเก็บเหตุผลไว้ใน audit log ถ้า gate
-ตั้งค่าให้กันผู้เริ่ม run ไว้ ผู้นั้นก็ override ไม่ได้เช่นกัน gate ที่
+ตั้งค่าให้กันผู้เริ่ม run ไว้ ผู้นั้นก็ override ไม่ได้เช่นกัน การ fire trigger
+ทำให้คุณเป็นผู้เริ่ม run นั้น ส่วนผู้สร้าง trigger ที่แสดงในหน้า run เป็นเพียง
+ข้อมูลที่มาเท่านั้น gate ที่
 Atlas หาผู้อนุมัติไม่ได้เลยจะแสดง **No eligible approver** พร้อม override แบบเดียวกัน
 หรือจะยกเลิก run ก็ได้ ถ้า Atlas ยังไม่มีระบบผู้อนุมัติของ gate กล่องนี้จะแสดง
 approval ที่รออยู่ทั้งหมดและบอกไว้ชัดเจน
@@ -581,7 +613,8 @@ approval ที่รออยู่ทั้งหมดและบอกไ�
 `POST /api/workflow-triggers/{id}/fire` ตรง ๆ พร้อมปุ่มคัดลอก), Fired
 (ครั้งล่าสุด/ครั้งถัดไป), Last event (status pill เดียวพร้อม error ถ้ามี —
 ไม่มีรายการ event history ให้ขยายดู ต่างจากการ์ด trigger ของ Atlas เอง),
-Enabled (switch) และปุ่มต่อแถว: Fire, Edit, Delete
+Enabled (switch) และปุ่มต่อแถว: Fire, Edit, Delete ปุ่ม **Fire** ต้องยืนยันก่อน และบอกว่าคุณจะกลายเป็นผู้เริ่ม run
+นั้น จึงตัดสินหรือ override gate ของ run ที่กันผู้เริ่ม run ไว้ไม่ได้
 
 trigger มี 6 ชนิดเหมือนกับฝั่ง API ของ Atlas: `manual`, `schedule`,
 `webhook`, `workflow_run_completed`, `artifact_created`,

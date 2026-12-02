@@ -56,6 +56,7 @@ function unwrap<T>(result: AtlasResult<T>): T {
 const TERMINAL_KINDS = new Set<ClientAtlasError["kind"]>([
   "unauthorized",
   "forbidden",
+  "gate_required",
   "not_found",
   "validation",
   "conflict",

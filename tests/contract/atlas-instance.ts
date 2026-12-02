@@ -174,7 +174,10 @@ export async function startIsolatedAtlas(
   const origin = `http://127.0.0.1:${port}`;
   const stop = () => {
     child.kill("SIGTERM");
-    rmSync(dataDir, { recursive: true, force: true });
+    // Atlas can still be writing into its data dir for a moment after SIGTERM (a run thread, the
+    // SQLite journal), which makes a single recursive delete fail with ENOTEMPTY. Node retries
+    // exactly that error class with these options.
+    rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
 
   // Ready when it answers at all; 401 from an unauthenticated /api/me is the expected reply.

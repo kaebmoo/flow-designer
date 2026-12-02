@@ -137,6 +137,20 @@ export interface HumanGateChoice {
   label: string;
 }
 
+/** The roles Atlas G1 lets a gate name: exactly those holding `approvals.decide`. */
+export const GATE_APPROVER_ROLES = ["admin", "operator", "approver"] as const;
+
+/**
+ * A gate's G1 approver selectors (ADR 0003). Absent means a legacy gate any decider may decide.
+ * Each key is carried only when Atlas stored it, so a round trip keeps nested key presence,
+ * which Atlas G4 compares when it decides whether a PUT changed the graph.
+ */
+export interface GateApprovers {
+  users?: string[];
+  roles?: string[];
+  exclude_requester?: boolean;
+}
+
 export interface HumanGateNode {
   id: string;
   type: "human_gate";
@@ -144,6 +158,7 @@ export interface HumanGateNode {
   reason?: string;
   /** Absent or non-empty; an empty array is rejected by Atlas (`workflows.py:186`). */
   choices?: HumanGateChoice[];
+  approvers?: GateApprovers;
 }
 
 export type GraphNode = WorkerNode | ManagerNode | JoinNode | HumanGateNode;
@@ -326,7 +341,7 @@ const AGENT_KEYS = [
 const WORKER_KEYS = ["id", "type", ...AGENT_KEYS, "outputs", "output_format"] as const;
 const MANAGER_KEYS = ["id", "type", "schema", ...AGENT_KEYS] as const;
 const JOIN_KEYS = ["id", "type", "mode", "quorum"] as const;
-const HUMAN_GATE_KEYS = ["id", "type", "label", "reason", "choices"] as const;
+const HUMAN_GATE_KEYS = ["id", "type", "label", "reason", "choices", "approvers"] as const;
 
 function parseAgentFields(
   raw: Record<string, unknown>,
@@ -484,6 +499,29 @@ export function parseNode(raw: unknown, index: number): ParseResult<GraphNode> {
       choices.push({ id: candidate.id, label: candidate.label });
     }
     node.choices = choices;
+  }
+  if (raw.approvers !== undefined) {
+    const selectors = raw.approvers;
+    if (!isObject(selectors)) return fail(`${where} approvers must be an object`);
+    const extraSelector = unknownKeys(selectors, ["users", "roles", "exclude_requester"]);
+    if (extraSelector.length > 0) {
+      return fail(
+        `${where} approvers has unsupported field(s): ${extraSelector.sort().join(", ")}`,
+      );
+    }
+    const approvers: GateApprovers = {};
+    for (const key of ["users", "roles"] as const) {
+      const list = optionalStringArray(selectors, key, `${where} approvers`);
+      if (!list.ok) return list;
+      if (list.value !== undefined) approvers[key] = list.value;
+    }
+    if (selectors.exclude_requester !== undefined) {
+      if (typeof selectors.exclude_requester !== "boolean") {
+        return fail(`${where} approvers exclude_requester must be a boolean`);
+      }
+      approvers.exclude_requester = selectors.exclude_requester;
+    }
+    node.approvers = approvers;
   }
   return { ok: true, value: node };
 }
@@ -777,6 +815,14 @@ export function serializeNode(node: GraphNode): Record<string, unknown> {
   if (node.choices !== undefined && node.choices.length > 0) {
     out.choices = node.choices.map((choice) => ({ id: choice.id, label: choice.label }));
   }
+  if (node.approvers !== undefined) {
+    const { users, roles, exclude_requester } = node.approvers;
+    out.approvers = {
+      ...(users === undefined ? {} : { users: [...users] }),
+      ...(roles === undefined ? {} : { roles: [...roles] }),
+      ...(exclude_requester === undefined ? {} : { exclude_requester }),
+    };
+  }
   return out;
 }
 
@@ -1017,6 +1063,10 @@ export function validateWorkflow(graph: WorkflowGraph, policy: WorkflowPolicy): 
           });
         }
       }
+    }
+
+    if (node.type === "human_gate" && node.approvers !== undefined) {
+      issues.push(...gateApproverIssues(node.id, node.approvers));
     }
 
     if (node.type === "human_gate" && node.choices !== undefined) {
@@ -1580,4 +1630,104 @@ export function describeCondition(condition: GraphCondition): string {
  */
 export function layoutStorageKey(workflowId: string, graphVersion: number): string {
   return `flow-designer:layout:${workflowId}:v${graphVersion}`;
+}
+
+/**
+ * The ADR 0003 selector shape, checked before Atlas sees it: at least one user or role, unique
+ * entries, usernames without surrounding whitespace, and only roles that can decide. Whether a
+ * username exists, is active and may decide is Atlas's answer (`invalid_gate_approvers`).
+ */
+function gateApproverIssues(nodeId: string, approvers: GateApprovers): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const issue = (message: string) =>
+    issues.push({ target: { kind: "node", nodeId, field: "approvers" }, message });
+  const users = approvers.users ?? [];
+  const roles = approvers.roles ?? [];
+  if (users.length === 0 && roles.length === 0) {
+    issue("Name at least one approver user or role, or stop restricting who decides.");
+  }
+  for (const user of users) {
+    if (user.trim() === "" || user !== user.trim()) {
+      issue("Approver usernames cannot be blank or start or end with a space.");
+    }
+  }
+  for (const role of roles) {
+    if (!(GATE_APPROVER_ROLES as readonly string[]).includes(role)) {
+      issue(`Role ${role} cannot decide approvals. Use admin, operator or approver.`);
+    }
+  }
+  for (const [label, list] of [
+    ["username", users],
+    ["role", roles],
+  ] as const) {
+    const duplicate = list.find((value, index) => list.indexOf(value) !== index);
+    if (duplicate !== undefined) issue(`Duplicate approver ${label}: ${duplicate}`);
+  }
+  return issues;
+}
+
+/**
+ * A serialized graph as JSON, with each gate's `approvers` in one canonical shape: lists sorted,
+ * empty lists and a false `exclude_requester` dropped. Graphs equal here mean the same to Atlas,
+ * so the editor treats a touched-and-reverted selector as no change, wherever the edit started.
+ * (Atlas G4 compares nested key presence when it decides whether a save changed the graph, so a
+ * no-op that rewrote keys would otherwise re-run its pin check.)
+ */
+export function comparableGraphJson(serialized: Record<string, unknown>): string {
+  const nodes = Array.isArray(serialized.nodes) ? serialized.nodes : [];
+  return JSON.stringify({
+    ...serialized,
+    nodes: nodes.map((node: unknown) => {
+      if (!isObject(node) || !isObject(node.approvers)) return node;
+      const { users, roles, exclude_requester } = node.approvers as GateApprovers;
+      return {
+        ...node,
+        approvers: {
+          ...(users?.length ? { users: [...users].sort() } : {}),
+          ...(roles?.length ? { roles: [...roles].sort() } : {}),
+          ...(exclude_requester === true ? { exclude_requester: true } : {}),
+        },
+      };
+    }),
+  });
+}
+
+/** What the workflow editor would save, as `classifyWorkflowSave` compares it. */
+export interface EditorSaveState {
+  name: string;
+  description: string;
+  status: string;
+  graph: Record<string, unknown>;
+  policy: Record<string, unknown>;
+  defaultReply: unknown;
+  interfaceDraft: unknown;
+}
+
+/**
+ * How a save goes out, from the editor's state and what it loaded or last saved.
+ *
+ * - `contentUnchanged`: graph (by meaning, see `comparableGraphJson`) and policy are as loaded
+ *   and Atlas has not moved since, so the PUT omits both and Atlas keeps its stored bytes.
+ * - `statusOnly`: the status, moving to draft or disabled, is the only change. That save is
+ *   Atlas's status-only PUT, which drops every other field, so anything else changed rules it out.
+ */
+export function classifyWorkflowSave(
+  current: EditorSaveState,
+  loaded: EditorSaveState,
+  options: { serverMoved: boolean; interfaceUnchanged: boolean },
+): { contentUnchanged: boolean; statusOnly: boolean } {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const contentUnchanged =
+    !options.serverMoved &&
+    comparableGraphJson(current.graph) === comparableGraphJson(loaded.graph) &&
+    same(current.policy, loaded.policy);
+  const statusOnly =
+    contentUnchanged &&
+    options.interfaceUnchanged &&
+    current.name === loaded.name &&
+    current.description === loaded.description &&
+    same(current.defaultReply, loaded.defaultReply) &&
+    same(current.interfaceDraft, loaded.interfaceDraft) &&
+    (current.status === "draft" || current.status === "disabled");
+  return { contentUnchanged, statusOnly };
 }

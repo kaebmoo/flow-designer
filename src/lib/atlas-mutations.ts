@@ -36,6 +36,7 @@ import {
   fireTriggerFn,
   pollAllWorkersFn,
   pollWorkerFn,
+  setWorkerGateRequiredFn,
   renameApiTokenFn,
   retryDeliveryFn,
   revokeApiTokenFn,
@@ -230,6 +231,8 @@ export function useSaveWorkflow() {
       /** Execution policy; the editor always sends the value its selector is showing. */
       status?: WorkflowStatus;
       expectedVersion?: number;
+      /** Send Atlas's status-only PUT (`status` + `expected_version`); the rest is ignored. */
+      statusOnly?: boolean;
       graph: unknown;
       policy: unknown;
       defaultReply?: JsonObject | null;
@@ -432,6 +435,13 @@ export function usePollWorker() {
   return useAtlasMutation(
     (data: { workerId: string }) => pollWorkerFn({ data }),
     ["workers", "workspaces", "metrics"],
+  );
+}
+
+export function useSetWorkerGateRequired() {
+  return useAtlasMutation(
+    (data: { workerId: string; gateRequired: boolean }) => setWorkerGateRequiredFn({ data }),
+    ["workers"],
   );
 }
 

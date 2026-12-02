@@ -69,6 +69,8 @@ import {
   renameNodeId,
   parseWorkflowGraph,
   parseWorkflowPolicy,
+  classifyWorkflowSave,
+  comparableGraphJson,
   serializeWorkflowGraph,
   serializeWorkflowPolicy,
   unreachableNodeIds,
@@ -149,6 +151,11 @@ function nextNodeId(graph: WorkflowGraph, kind: NodeKind): string {
   }
 }
 
+/** An editor state as compared for "anything to save": the graph in its comparable form. */
+function comparableState<T extends { graph: Record<string, unknown> }>(state: T): string {
+  return JSON.stringify({ ...state, graph: comparableGraphJson(state.graph) });
+}
+
 function newNode(id: string, kind: NodeKind): GraphNode {
   switch (kind) {
     case "worker":
@@ -182,10 +189,12 @@ function nodeHint(node: GraphNode, graph: WorkflowGraph): string {
         ? `quorum ${node.quorum ?? 1} of ${upstream}`
         : `${node.mode} of ${upstream}`;
     }
-    case "human_gate":
+    case "human_gate": {
+      const restricted = node.approvers ? " · restricted" : "";
       return node.choices?.length
-        ? `${counted(node.choices.length, "choice")}${parallel}`
-        : `approve or reject${parallel}`;
+        ? `${counted(node.choices.length, "choice")}${restricted}${parallel}`
+        : `approve or reject${restricted}${parallel}`;
+    }
   }
 }
 
@@ -286,6 +295,10 @@ export interface WorkflowDraft {
   /** `undefined` omits the key (preserve/never-touch); `null` is an explicit clear. */
   interface: AtlasWorkflowInterface | null | undefined;
   expectedVersion: number;
+  /** Omit graph and policy: Atlas keeps them as stored (see `classifyWorkflowSave`). */
+  contentUnchanged: boolean;
+  /** Send Atlas's status-only PUT: a move to draft or disabled is the only change. */
+  statusOnly: boolean;
 }
 
 export interface WorkflowEditorProps {
@@ -544,7 +557,8 @@ function EditorSurface({
       interfaceDraft: initialInterfaceDraftState(initialInterface),
     }),
   );
-  const dirty = JSON.stringify(current) !== baseline;
+  const loaded = useMemo(() => JSON.parse(baseline) as typeof current, [baseline]);
+  const dirty = comparableState(current) !== comparableState(loaded);
 
   /**
    * Whether the interface draft still matches what this editor loaded (or last successfully
@@ -561,6 +575,15 @@ function EditorSurface({
   );
   const interfaceUnchanged =
     !serverMoved && JSON.stringify(interfaceDraft) === baselineInterfaceDraft;
+
+  const saveShape = useMemo(
+    () =>
+      classifyWorkflowSave(current, loaded, {
+        serverMoved: serverMoved === true,
+        interfaceUnchanged,
+      }),
+    [current, loaded, serverMoved, interfaceUnchanged],
+  );
 
   const interfaceBuild = useMemo(
     () => buildInterfacePayload(interfaceDraft, interfaceUnchanged),
@@ -692,6 +715,8 @@ function EditorSurface({
       defaultReply,
       interface: interfaceBuild.interface,
       expectedVersion,
+      contentUnchanged: saveShape.contentUnchanged,
+      statusOnly: saveShape.statusOnly,
     };
     sentPayload.current = JSON.stringify(current);
     onSave(draft);
@@ -1224,7 +1249,9 @@ function EditorSurface({
     selection?.kind === "node" ? graph.nodes.find((node) => node.id === selection.id) : undefined;
   const selectedEdge = selection?.kind === "edge" ? graph.edges[selection.index] : undefined;
 
-  const blocking = localIssues.length > 0 || !interfaceBuild.ok;
+  // A status-only save sends no graph, so a problem in the stored graph cannot block taking the
+  // workflow out of service (ADR 0003: a status-only demotion skips selector validation).
+  const blocking = (localIssues.length > 0 && !saveShape.statusOnly) || !interfaceBuild.ok;
 
   const onEditorKeyDown = useCallback(
     (event: React.KeyboardEvent) => {

@@ -77,6 +77,27 @@ export function describeWorkflowDraftError(
     (error instanceof Error ? error.message : "The draft could not be generated.");
   const needsBuilderSetup = /No workflow_builder worker configured/i.test(candidate);
 
+  if (atlasError?.kind === "gate_required") {
+    // Atlas G4: the selected builder worker is marked gate-required. Not a role problem, and
+    // nothing about the description can fix it.
+    return {
+      message:
+        "The workflow builder worker requires a human gate, so Atlas will not use it for AI help. An admin can clear that setting on the Fleet page, or remove the workflow_builder role or tag from that worker.",
+      detail: candidate,
+      forbidden: false,
+      needsBuilderSetup: false,
+    };
+  }
+
+  if (
+    atlasError?.code === "workflow_worker_gate_required" ||
+    atlasError?.code === "invalid_gate_approvers"
+  ) {
+    // Atlas G1/G4 refused the resulting graph for a governance reason the copy names; rewording
+    // the description is not the fix.
+    return { message: candidate, forbidden: false, needsBuilderSetup: false };
+  }
+
   if (atlasError?.kind === "validation" && !needsBuilderSetup) {
     // An operational failure the user's wording cannot fix must not get "simplify your
     // description" advice.

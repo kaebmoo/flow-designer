@@ -328,3 +328,34 @@ Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified aga
 - Still to tick in the Atlas repository: plan §5 row U1, one `PROGRESS.md` row and one
   `CHANGELOG.md` Unreleased entry.
 - **Gate:** confirmed by the owner on 2026-12-01. U2 still needs Atlas G4.
+
+## Governance proof U2 — adopt G1 + G4 (2026-12-02) — Completed, awaiting gate
+
+Stage U2 of the Atlas governance-proof plan (§5 row U2, ADR 0003, ADR 0004), verified against
+Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
+`feat/u2-adopt-g1-g4`, from `main` at `f4102ab` (U1 is merged). Contract details:
+`BACKEND_INTEGRATION.md`, "Gate-required workers (U2, Atlas G4 `163a943`)".
+
+- The gate inspector edits `approvers` (roles, users one per line, exclude the requester) in
+  place of the old "no approver" notice; the no-timeout note stays.
+- Users already offered `approver` since U1; U2 adds its e2e.
+- Fleet shows `gate_required` and lets an admin set or clear it behind a confirmation.
+- `403 worker_gate_required` is a new error kind, `gate_required`, so no surface calls it a
+  role problem. `400 workflow_worker_gate_required` and `400 invalid_gate_approvers` keep kind
+  `validation` with a code and copy per `reason`, anchored to the node in the editor, and AI
+  help shows that copy instead of "simplify your description".
+- Run detail explains `worker_gate_required` and `worker_gate_required_recovery_replay` on a
+  node, for the exact code only. Job detail is left as it was: Atlas's raw code shows there.
+- Decision 12: the Fire confirmation says the firer becomes the run's requester; the trigger
+  creator stays provenance. No contract fixture assumed `system:trigger` for an API fire.
+- Saves keep stale workflows demotable. Unchanged graph and policy are omitted from the PUT, a
+  status-only demotion is Atlas's status-only PUT, and the editor compares gate
+  selectors by meaning, so a reverted edit is not a change.
+- Atlas checkout: `../atlas-control-plane-g4`, a `git archive` export of `163a943` read through
+  the frozen `atlas-control-plane-g1` worktree. The parallel run kept `atlas-control-plane`
+  untouched.
+- Still to tick in the Atlas repository: plan §5 row U2, one `PROGRESS.md` row and one
+  `CHANGELOG.md` Unreleased entry.
+- Not covered by a test: the recovery-replay code reached for real (it needs a paused failure;
+  its copy is unit-tested).
+- **Gate:** awaiting the owner's confirmation.

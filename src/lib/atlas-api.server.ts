@@ -15,6 +15,7 @@
  *    meaning rather than re-deriving it from a status code.
  */
 
+import { readGateRefusal } from "./gate-refusals";
 import {
   isAtlasRowEnvelope,
   isAtlasRowListEnvelope,
@@ -151,6 +152,8 @@ function defaultMessageForKind(kind: AtlasErrorKind): string {
       return "Atlas rejected the credentials.";
     case "forbidden":
       return "Your Atlas role does not allow this action.";
+    case "gate_required":
+      return "Atlas refused because the worker requires a human gate.";
     case "not_found":
       return "Atlas has no such resource.";
     case "conflict":
@@ -272,11 +275,15 @@ async function atlasRequest(options: AtlasRequestOptions): Promise<unknown> {
   }
 
   if (!response.ok) {
-    const kind = atlasErrorKindForStatus(response.status);
-    const atlasMessage = parsed ? readAtlasErrorMessage(payload) : undefined;
+    // G1/G4 refusals carry structured fields and get their own copy and, for a gate-required
+    // worker, their own kind (see `gate-refusals.ts`).
+    const refusal = parsed ? readGateRefusal(response.status, payload) : undefined;
+    const kind = refusal?.kind ?? atlasErrorKindForStatus(response.status);
+    const atlasMessage = refusal?.message ?? (parsed ? readAtlasErrorMessage(payload) : undefined);
     throw new AtlasError(kind, atlasMessage ?? defaultMessageForKind(kind), {
       status: response.status,
       fromAtlas: atlasMessage !== undefined,
+      code: refusal?.code,
       body:
         parsed && payload !== null && typeof payload === "object" && !Array.isArray(payload)
           ? (payload as Record<string, unknown>)
@@ -1089,7 +1096,10 @@ export async function atlasCreateWorkflow(
 export async function atlasUpdateWorkflow(
   token: string,
   workflowId: string,
-  workflow: AtlasWorkflowWrite,
+  // Graph and policy may be omitted: Atlas then keeps the stored values byte for byte, which
+  // is what lets a demotion pass Atlas G4's unchanged-content rule (ADR 0004 decision 3).
+  workflow: Omit<AtlasWorkflowWrite, "graph" | "policy"> &
+    Partial<Pick<AtlasWorkflowWrite, "graph" | "policy">>,
   options: AtlasCallOptions = {},
 ): Promise<AtlasWorkflowDefinition> {
   const payload = await atlasRequest({
@@ -1099,14 +1109,41 @@ export async function atlasUpdateWorkflow(
     body: {
       name: workflow.name,
       description: workflow.description ?? "",
-      graph: workflow.graph,
-      policy: workflow.policy,
+      ...(workflow.graph === undefined ? {} : { graph: workflow.graph }),
+      ...(workflow.policy === undefined ? {} : { policy: workflow.policy }),
       ...(workflow.status === undefined ? {} : { status: workflow.status }),
       ...(workflow.default_reply === undefined ? {} : { default_reply: workflow.default_reply }),
       ...(workflow.interface === undefined ? {} : { interface: workflow.interface }),
       ...(workflow.expected_version === undefined
         ? {}
         : { expected_version: workflow.expected_version }),
+    },
+    ...options,
+  });
+
+  return expectShape<{ workflow: AtlasWorkflowDefinition }>(payload, hasWorkflow).workflow;
+}
+
+/**
+ * Atlas's status-only `PUT /api/workflows/{id}`: a body of exactly `status` (draft or disabled)
+ * and `expected_version`. Atlas keeps everything else as stored and skips G1 approver checks
+ * and the G4 pin check, so a stored definition can be taken out of service even when its
+ * selectors or pins no longer validate (ADR 0003, ADR 0004 decision 3).
+ */
+export async function atlasDemoteWorkflow(
+  token: string,
+  workflowId: string,
+  status: "draft" | "disabled",
+  expectedVersion: number | undefined,
+  options: AtlasCallOptions = {},
+): Promise<AtlasWorkflowDefinition> {
+  const payload = await atlasRequest({
+    method: "PUT",
+    path: `/api/workflows/${encodeURIComponent(workflowId)}`,
+    token,
+    body: {
+      status,
+      ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
     },
     ...options,
   });
@@ -1501,7 +1538,7 @@ function describeApprovalRefusal(error: unknown): unknown {
   if (code === "approval_not_eligible") {
     return new AtlasError(
       "forbidden",
-      "You are not an eligible approver for this gate. Atlas assigns gates to named people or roles; an admin outside that set can decide only as an explicit, reasoned override — unless the gate excludes the run's requester and you started the run.",
+      "You are not an eligible approver for this gate. Atlas assigns gates to named people or roles; an admin outside that set can decide only as an explicit, reasoned override — unless the gate excludes the run's requester and you started the run, directly or by firing its trigger.",
       { status: error.status, fromAtlas: true, body: error.body, code },
     );
   }
@@ -1757,6 +1794,30 @@ export async function atlasPollWorker(
     body: {},
     // A poll dials the worker itself, so it inherits that machine's latency, not Atlas's.
     timeoutMs: options.timeoutMs ?? 30_000,
+    signal: options.signal,
+  });
+
+  return expectShape<{ worker: AtlasWorker }>(payload, (value) =>
+    isAtlasRowEnvelope(value, "worker"),
+  ).worker;
+}
+
+/**
+ * `POST /api/workers/{id}/gate-required` (Atlas G4, admin) — the only write of the flag. Atlas
+ * audits a change in the same transaction; a same-value call changes nothing.
+ */
+export async function atlasSetWorkerGateRequired(
+  token: string,
+  workerId: string,
+  gateRequired: boolean,
+  options: AtlasCallOptions = {},
+): Promise<AtlasWorker> {
+  const payload = await atlasRequest({
+    method: "POST",
+    path: `/api/workers/${encodeURIComponent(workerId)}/gate-required`,
+    token,
+    body: { gate_required: gateRequired },
+    timeoutMs: options.timeoutMs,
     signal: options.signal,
   });
 

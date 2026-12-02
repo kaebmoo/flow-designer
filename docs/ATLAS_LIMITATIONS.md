@@ -509,27 +509,46 @@ Backend follow-up:
 
 - An event-type filter on run events, or a public `unstaffed` flag on pending approvals.
 
-### P2 — A human gate has no approver and no deadline
+### P2 — A human gate has no deadline
 
-Confirmed: `humanGateNode` in `docs/specs/workflow-definition.schema.json` is
-`additionalProperties: false` with only `id`, `type`, `label`, `reason`, and `choices` — there is
-no assignee, role, or timeout field — and `atlas/workflows.py:986-999` parks the run in
-`waiting_for_human` with no deadline. Any identity holding `approvals.decide` (admin or
-operator) can decide any pending approval, and a gate waits indefinitely.
+The approver half of this item is resolved. Atlas G1 (ADR 0003) added per-gate `approvers`
+(users, roles, `exclude_requester`), and since U2 (verified at Atlas `163a943`) the gate
+inspector edits them. The rest still holds: `atlas/workflows.py` parks the run in
+`waiting_for_human` with no deadline, and a gate waits indefinitely.
 
 Frontend mitigation:
 
-- Say so in the gate inspector rather than offering an approver or timeout field that would be
-  accepted by the form and dropped on save.
+- Say so in the gate inspector rather than offering a timeout field that would be accepted by
+  the form and dropped on save.
 - Do **not** present `policy.max_minutes` as a bound on how long a gate may wait. Since D2c-1
   it excludes time parked on a pending approval, so it bounds a run's non-waiting time only —
   and since D2c-2 a workflow can carry `policy.approval_overdue_hours`, which chases the
-  approver at each threshold. Neither expires the gate: it still waits indefinitely, which is
-  the part that remains a real gap.
+  approver at each threshold. Neither expires the gate.
 
 Backend follow-up:
 
-- Add per-gate assignment and expiry if approvals need to be routed or time-bounded.
+- Add gate expiry if approvals need to be time-bounded.
+
+### P3 — A run's requester is private, so an excluded admin learns it only from a refusal
+
+Confirmed at Atlas `163a943`: a run's requester (the direct starter, or since ADR 0004
+decision 12 the account that fired its trigger through the API) is never returned. Atlas's
+`eligible=me` already leaves out a gate that excludes the caller as requester, so run detail
+shows **Not an eligible approver**. For an admin it cannot tell that case from an ordinary
+out-of-set one, and still offers **Admin override…**, which Atlas then refuses with
+`approval_not_eligible` and audits.
+
+Frontend mitigation:
+
+- The refusal copy names the case ("…unless the gate excludes the run's requester and you
+  started the run, directly or by firing its trigger"), and the Fire confirmation says the
+  firer becomes the requester.
+- Run detail shows the trigger's creator as provenance only, never as the requester.
+
+Backend follow-up:
+
+- Say per pending approval whether the caller may override it, without exposing who the
+  requester is.
 
 ### P2 — Only a `file_ref` artifact has downloadable bytes, and its filename is not in the header
 

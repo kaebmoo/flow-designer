@@ -1,6 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { AlertTriangle, Loader2, Pencil, Plus, RefreshCw, ServerOff, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ServerOff,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { cloneElement, useId, useState } from "react";
 
 import { CopyableId, DataTable, EmptyHint, PageHeader, StatusPill } from "@/components/atlas/page";
@@ -38,6 +47,7 @@ import {
   useDeleteWorker,
   usePollAllWorkers,
   usePollWorker,
+  useSetWorkerGateRequired,
   useUpsertWorker,
 } from "@/lib/atlas-mutations";
 import { workersQuery, workspacesQuery } from "@/lib/atlas-queries";
@@ -164,6 +174,8 @@ function FleetPage() {
   const [form, setForm] = useState<{ worker: WorkerView | null } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WorkerView | null>(null);
   const deleteFocus = useReturnFocus();
+  const [pendingGate, setPendingGate] = useState<WorkerView | null>(null);
+  const gateFocus = useReturnFocus();
   // The form dialog is conditionally mounted like the delete one, so it needs the same
   // capture-on-open / restore-on-close to keep focus off <body> when it closes.
   const formFocus = useReturnFocus();
@@ -302,7 +314,7 @@ function FleetPage() {
             </div>
           </EmptyHint>
         ) : (
-          // 8 columns overflow a narrow viewport; this makes the table area scroll horizontally
+          // 9 columns overflow a narrow viewport; this makes the table area scroll horizontally
           // instead of clipping its right-hand columns.
           <div className="overflow-x-auto">
             <DataTable
@@ -327,6 +339,49 @@ function FleetPage() {
                   key: "role",
                   header: "Role",
                   render: (w) => <span className="font-mono text-xs">{w.role || "—"}</span>,
+                },
+                {
+                  key: "gateRequired",
+                  header: "Human gate",
+                  render: (w) => (
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      {w.gateRequired === null ? (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          not reported
+                        </span>
+                      ) : w.gateRequired ? (
+                        <span className="flex items-center gap-1 text-xs font-medium text-foreground">
+                          <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                          Required
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Not required</span>
+                      )}
+                      {w.gateRequired === null ? null : (
+                        <ControlReason
+                          reason={
+                            canManage
+                              ? undefined
+                              : `Changing this requires the Atlas admin role — yours is ${roleLabel}.`
+                          }
+                        >
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={!canManage}
+                            aria-label={`${w.gateRequired ? "Clear the human gate requirement" : "Require a human gate"} for ${w.name}`}
+                            onClick={(event) => {
+                              gateFocus.capture(event.currentTarget);
+                              setPendingGate(w);
+                            }}
+                          >
+                            {w.gateRequired ? "Clear" : "Require"}
+                          </Button>
+                        </ControlReason>
+                      )}
+                    </div>
+                  ),
                 },
                 {
                   key: "tags",
@@ -475,6 +530,17 @@ function FleetPage() {
           onClose={() => {
             setForm(null);
             formFocus.restore();
+          }}
+        />
+      ) : null}
+
+      {pendingGate ? (
+        <GateRequiredDialog
+          key={pendingGate.id}
+          worker={pendingGate}
+          onClose={() => {
+            setPendingGate(null);
+            gateFocus.restore();
           }}
         />
       ) : null}
@@ -803,6 +869,61 @@ function DeleteWorkerDialog({
           >
             {remove.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             Delete worker
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/**
+ * Sets or clears Atlas G4's `gate_required` (ADR 0004). Atlas is the authority: it re-checks the
+ * admin role, audits the change, and enforces the flag at every dispatch.
+ */
+function GateRequiredDialog({ worker, onClose }: { worker: WorkerView; onClose: () => void }) {
+  const setFlag = useSetWorkerGateRequired();
+  const enabling = worker.gateRequired !== true;
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (open || setFlag.isPending) return;
+        onClose();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {enabling
+              ? `Require a human gate for ${worker.name}?`
+              : `Stop requiring a human gate for ${worker.name}?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {enabling
+              ? "From the next dispatch, Atlas sends this worker work only from a workflow node placed right after an approval gate that names approvers and excludes the requester, or after a single “all branches” join fed only by such gates. Ad-hoc jobs, route previews and AI help that would use it are refused. Work already admitted finishes, and workflows that pin it without such a gate fail at that node."
+              : "Atlas will dispatch to this worker without an approval again, including ad-hoc jobs. Nothing that was refused is retried."}{" "}
+            Atlas records the change in the audit log.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <MutationAlert error={setFlag.error} />
+
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={setFlag.isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={setFlag.isPending}
+            // Radix closes on click; the dialog has to stay open to report Atlas's refusal.
+            onClick={(event) => {
+              event.preventDefault();
+              setFlag.mutate(
+                { workerId: worker.id, gateRequired: enabling },
+                { onSuccess: onClose },
+              );
+            }}
+          >
+            {setFlag.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {enabling ? "Require a human gate" : "Stop requiring it"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

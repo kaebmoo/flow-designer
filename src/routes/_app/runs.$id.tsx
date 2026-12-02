@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { AlertTriangle, BellRing, Check, ShieldCheck, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, Check, ShieldAlert, ShieldCheck, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ArtifactContentActions, ArtifactDownloadError } from "@/components/atlas/artifact-actions";
@@ -33,6 +33,7 @@ import {
   unstaffedApprovalsQuery,
 } from "@/lib/atlas-queries";
 import { chooseRunFileKey, type ExistingRunFile } from "@/lib/run-file-keys";
+import { explainGateRequiredError } from "@/lib/gate-refusals";
 import { ATLAS_LIMIT_OPTIONS } from "@/lib/atlas-search";
 import {
   appendRunEventPage,
@@ -1440,6 +1441,7 @@ function RunDetail() {
             {run.error}
           </p>
         ) : null}
+        <GateRequiredNote runError={run.error} nodes={nodes} />
 
         <RecoveryPanel run={run} />
         <RunControls run={run} />
@@ -1695,5 +1697,41 @@ function RunDetail() {
         </section>
       </div>
     </>
+  );
+}
+
+/**
+ * Explains a G4 refusal Atlas wrote into the run or a runtime node (`worker_gate_required`,
+ * `worker_gate_required_recovery_replay`). The raw error stays where Atlas put it.
+ */
+function GateRequiredNote({
+  runError,
+  nodes,
+}: {
+  runError: string | null;
+  nodes: readonly { id: string; nodeKey: string; error: string | null }[];
+}) {
+  const notes = new Map<string, string[]>();
+  for (const node of nodes) {
+    const text = explainGateRequiredError(node.error);
+    if (text) notes.set(text, [...(notes.get(text) ?? []), node.nodeKey]);
+  }
+  const runText = explainGateRequiredError(runError);
+  if (runText && !notes.has(runText)) notes.set(runText, []);
+  if (notes.size === 0) return null;
+  return (
+    <div className="mb-6 space-y-2 rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm">
+      {[...notes].map(([text, keys]) => (
+        <p key={text} className="flex gap-2">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <span>
+            <span className="font-medium">
+              Human gate required{keys.length > 0 ? ` (${[...new Set(keys)].join(", ")})` : ""}.
+            </span>{" "}
+            {text}
+          </span>
+        </p>
+      ))}
+    </div>
   );
 }
