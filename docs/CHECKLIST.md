@@ -1145,3 +1145,22 @@ At the owner's request, the three items left as found by the trigger focus fix.
       recorded in `BACKEND_INTEGRATION.md`). The fourth asked for PR numbers and SHAs, which were
       checked against the `-g1` git log.
 - [x] Owner confirmed the gate (2026-12-03).
+
+## Governance proof U3 — demo stack runbook (2026-12-03)
+
+- [x] `docs/runbooks/demo-stack.md`, verified against Atlas `c36e9c5` by running
+      `scripts/demo_stack.py` and walking it in the browser with `bun run dev`. Linked from
+      `docs/README.md`.
+- [x] Every runbook step was run, except pointing flow-designer at a `--port 0` stack and
+      `bun run dev --host 127.0.0.1` (both stated in the runbook).
+- [x] Local-dev origin corrected to `http://localhost:8080` in `.env.example` and the EN/TH
+      guides; `PUBLIC_ORIGIN`'s real role stated (no redirects; the CSRF fallback; cookie
+      `Secure`); `approver` added to the role list in `BACKEND_INTEGRATION.md`.
+- [x] Docs only: `format:check` green; the rest of the gate was not re-run, since no code
+      changed.
+- [x] Independent review until clean:
+  - pass 1: 2 medium (8080 is only a default; the dev server listens on every interface), 7 low
+  - pass 2: 4 low and 1 nit (all wording)
+  - pass 3: clean (one optional nit on ordering, taken)
+  - every finding fixed
+- [ ] Owner confirms the gate.

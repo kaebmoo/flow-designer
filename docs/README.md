@@ -59,6 +59,7 @@ Everything below this section is engineering documentation.
 ## Runbooks
 
 - [Local development](runbooks/local-development.md)
+- [Demo stack](runbooks/demo-stack.md): point the GUI at Atlas's one-command demo
 - [Release and deployment](runbooks/release.md)
 
 ## Scope boundary

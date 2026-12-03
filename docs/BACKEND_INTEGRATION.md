@@ -674,7 +674,7 @@ Verified against Atlas `375ac85`; these are settled facts, not reasons to create
   return public token id/expiry metadata for UI lifecycle handling.
 - **SSE resume:** no `Last-Event-ID`; resume via `after=<seq>` (exclusive), dedupe by `id`/`seq`, terminal `event: close`. See the Job event SSE contract above.
 - **Run-level live stream:** none. Combine per-job SSE with run refetch.
-- **Roles:** exactly `admin`, `operator`, `viewer`, `auditor` (`atlas/db.py` `ROLES`); permissions per role in `atlas/app.py` `ROLE_PERMISSIONS`. The UI hides/disables by role but always relies on Atlas for enforcement.
+- **Roles:** exactly `admin`, `operator`, `viewer`, `auditor`, plus `approver` since Atlas G1 (`atlas/db.py` `ROLES`); permissions per role in `atlas/app.py` `ROLE_PERMISSIONS`. The UI hides/disables by role but always relies on Atlas for enforcement.
 - **List pagination:** most lists remain bounded `limit` windows with no total. Workflow-run
   events are the exception: their additive sequence cursor returns `next_after` and `has_more`.
 

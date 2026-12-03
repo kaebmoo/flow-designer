@@ -69,11 +69,11 @@ any of them with `VITE_` — that would leak them into the browser bundle):
 | ------------------ | ------------------------------------------------------------------------------------------- |
 | `ATLAS_API_ORIGIN` | Private Atlas origin, e.g. `http://127.0.0.1:8787`                                          |
 | `SESSION_SECRET`   | Seals flow-designer's own session cookie; minimum 32 characters (`openssl rand -base64 48`) |
-| `PUBLIC_ORIGIN`    | This app's own public origin, e.g. `http://localhost:3000` in local dev                     |
+| `PUBLIC_ORIGIN`    | This app's own public origin, e.g. `http://localhost:8080` in local dev                     |
 | `SESSION_MAX_AGE`  | Optional; session cookie lifetime in seconds (default 28800 = 8 hours)                      |
 
-Open the origin set by `PUBLIC_ORIGIN` (`http://localhost:3000` by default in
-local development) and sign in.
+Open the address `bun run dev` prints (`http://localhost:8080` unless that port was taken),
+keep `PUBLIC_ORIGIN` equal to it, and sign in.
 
 ## 2. Sign in and sessions
 

@@ -457,3 +457,32 @@ export through the frozen `-g1` worktree.
   gate was not re-run.
 - U3 still waits for Atlas's `scripts/demo_stack.py` and `scripts/check_demo_stack.py`.
 - **Gate:** confirmed by the owner on 2026-12-03.
+
+## Governance proof U3 — demo stack runbook (2026-12-03) — Awaiting gate
+
+Atlas landed `scripts/demo_stack.py` and `scripts/check_demo_stack.py` at `c36e9c5` (#70). This
+is the flow-designer half: `docs/runbooks/demo-stack.md`, on branch
+`docs/u3-demo-stack-runbook`. Atlas was read from `../atlas-control-plane-c36e9c5`, a `git
+archive` export through the frozen `-g1` worktree.
+
+- The runbook was written after running the real script on port 8787, with `bun run dev`
+  against it, and walking every step in the browser. Checked:
+  - choose (approve) and choose (reject for revision)
+  - a plain Reject, which fails the run
+  - a second run from **Run live test**
+  - the manual trigger's `failed` event
+  - port in use, and `--port 0`
+  - Ctrl+C cleanup, and sign-in after a restart
+  - not run: pointing flow-designer at a `--port 0` stack, and `bun run dev --host 127.0.0.1`
+- `check_demo_stack.py` calls `git status` on the Atlas root, so it cannot run from an archive
+  export. It is Atlas's own check.
+- Doc fixes found on the way:
+  - `.env.example` and the EN/TH guides said local dev opens `http://localhost:3000`.
+    `bun run dev` serves on 8080 unless that port is taken.
+  - `.env.example` and `CONFIGURATION.md` said `PUBLIC_ORIGIN` drives absolute redirects; it
+    does not. In a browser the CSRF check uses `Sec-Fetch-Site`, and `PUBLIC_ORIGIN` is the
+    fallback origin and sets the cookie's `Secure` flag.
+  - `BACKEND_INTEGRATION.md`'s role list now names `approver`.
+- Seen and documented, not changed: the pack's gate names no `approvers`, so the account that
+  started a run can decide it, and the manual trigger cannot start a run because Fire sends no
+  input.

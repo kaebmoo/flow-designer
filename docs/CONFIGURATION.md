@@ -126,7 +126,7 @@ Proposed names (server-only; never `VITE_`-prefixed, never in the client bundle)
 
 - `ATLAS_API_ORIGIN` — private Atlas base URL the server forwards to.
 - `SESSION_SECRET` — the 32+ char `password` that seals the TanStack Start session cookie (single key; rotation = change it and force re-login, decision 6).
-- `PUBLIC_ORIGIN` — the frontend's own public origin (for CSRF `origin` and absolute redirects).
+- `PUBLIC_ORIGIN` — the frontend's own public origin: the CSRF `origin` fallback when a request carries no `Sec-Fetch-Site`, and the cookie `Secure` flag (https).
 - `COOKIE_DOMAIN` (optional), `NODE_ENV`.
 
 **Decision:** confirm the names and which secret store supplies them.

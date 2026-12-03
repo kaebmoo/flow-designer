@@ -72,11 +72,11 @@ bun run dev
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
 | `ATLAS_API_ORIGIN` | origin ของ Atlas ที่เข้าถึงได้จาก server เท่านั้น เช่น `http://127.0.0.1:8787`                         |
 | `SESSION_SECRET`   | ใช้ seal session cookie ของ flow-designer เอง ต้องยาวอย่างน้อย 32 ตัวอักษร (`openssl rand -base64 48`) |
-| `PUBLIC_ORIGIN`    | origin สาธารณะของแอปนี้เอง เช่น `http://localhost:3000` ตอน dev บนเครื่อง                              |
+| `PUBLIC_ORIGIN`    | origin สาธารณะของแอปนี้เอง เช่น `http://localhost:8080` ตอน dev บนเครื่อง                              |
 | `SESSION_MAX_AGE`  | ไม่บังคับ; อายุ session cookie เป็นวินาที (ค่าเริ่มต้น 28800 = 8 ชั่วโมง)                              |
 
-เปิด origin ตามที่ตั้งใน `PUBLIC_ORIGIN` (ค่าเริ่มต้นตอน dev บนเครื่องคือ
-`http://localhost:3000`) แล้ว sign in
+เปิดที่อยู่ที่ `bun run dev` พิมพ์ออกมา (`http://localhost:8080` ถ้า port นั้นว่าง)
+ตั้ง `PUBLIC_ORIGIN` ให้ตรงกับที่อยู่นั้น แล้ว sign in
 
 ## 2. Sign in และ session
 
