@@ -511,3 +511,25 @@ flow-designer. The U3 report called this a pack limitation; it was this client's
 - Docs: the EN/TH guides, `BACKEND_INTEGRATION.md` (new "Trigger fire input" section) and the
   demo runbook, where firing the manual trigger is now step 5 instead of a "does not work" item.
 - **Gate:** confirmed by the owner on 2026-12-03.
+
+## Demo gate separation of duties (2026-12-03) — Awaiting gate
+
+Atlas `659174f` (#72) answered two U3 asks. Its demo stack now sets the stored copy of the demo
+gate's `approvers` to `{"roles": ["approver"], "exclude_requester": true}` (the bundled pack is
+unchanged), and `check_demo_stack.py` runs from a `git archive` export. Atlas told us our
+runbook still described the old gate. Docs only, on branch `docs/demo-gate-approvers`; Atlas was
+read from `../atlas-control-plane-659174f`.
+
+- The runbook now needs Atlas `659174f` or later. `demo-approver` is the only eligible
+  approver; the account that started a run, or fired the trigger that started it, never decides
+  that run's gate, admin included. `demo-admin` can override, with an audited reason, only a run
+  someone else started.
+- Checked in Atlas's source and on its demo stack. Two rules were read in source but not
+  clicked: an admin override succeeding on someone else's run, and a fire's requester.
+- Atlas found no text of its own calling the manual trigger a pack limitation, so the earlier
+  retraction ask needs nothing from Atlas.
+- Seen on the demo, already known as `ATLAS_LIMITATIONS.md` P3: on a run an admin started,
+  flow-designer still offers **Admin override…**, because Atlas never returns a run's requester.
+  The dialog warns that Atlas refuses a requester's override, and shows "Not allowed" when it
+  does.
+- **Gate:** awaiting the owner's confirmation.

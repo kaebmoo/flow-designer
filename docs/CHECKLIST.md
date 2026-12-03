@@ -1208,3 +1208,31 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - "no test quotes the old copy" was checked with a phrase grep that missed a substring
     assertion.
 - [x] Owner confirmed the gate (2026-12-03).
+
+## Demo gate separation of duties (2026-12-03)
+
+- [x] Atlas `659174f` (#72) exported to `../atlas-control-plane-659174f` and made read-only.
+      Against `c36e9c5` it changes only `scripts/demo_stack.py`, `scripts/check_demo_stack.py`
+      and docs; nothing under `atlas/`.
+- [x] Atlas's claims checked in source: the demo stack sets the stored gate's `approvers` to
+      `{"roles": ["approver"], "exclude_requester": true}`; the requester is refused even as an
+      admin override; an API fire's requester is the firing account (`/fire` passes the caller
+      to `start_workflow`; ADR 0004 decision 12).
+- [x] Walked on the `659174f` demo stack:
+  - `demo-operator` sees "Not an eligible approver" on the parked run and an empty Approvals;
+  - `demo-admin` sees an empty Approvals and **Admin override…** on the run page, and its
+    override of a run it started is refused with "Not allowed";
+  - `demo-approver` sees both pending gates in Approvals and decides the parked run, recorded as
+    "eligible approver".
+- [x] `docs/runbooks/demo-stack.md` updated: Atlas `659174f` or later, what was verified where,
+      the banner's new reminder line, the account table, the gate's approvers and what each
+      account sees, steps 4 and 5 decided as `demo-approver`, and separation of duties removed
+      from what the demo cannot do.
+- [x] Atlas's `scripts/check_demo_stack.py` run from the read-only export: `check_demo_stack: ok`,
+      rc 0.
+- [x] Docs only: `test:contract` against `659174f`: 202 passed, 3 skipped; `format:check`.
+- [x] Independent review until clean:
+  - pass 1: 4 low ("only `demo-approver` decides" contradicted the override, the header
+    overstated what was clicked, the fire rule's evidence and name, P3 not cited), 6 nits;
+  - pass 2: clean, with 4 optional nits, all taken.
+- [ ] Owner confirms the gate.
