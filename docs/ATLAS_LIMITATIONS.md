@@ -678,23 +678,30 @@ Frontend consequence:
   `failed` and assert the fail-closed start rejection, because a blocked row cannot be
   manufactured against a fixed-allowlist instance.
 
-### P2 — A worker stream silent for 30 s fails its job
+### ~~P2 — A worker stream silent for 30 s fails its job with an unreadable error~~ — error fixed in Atlas `4ffc61e` (2026-12-02); the failure itself is by design
 
-Found on 2026-12-02 against `163a943`, while giving the test stub a `hold`. `iter_sse`
-(`atlas/thclaws_client.py`) catches a socket read timeout and continues, and its comment calls
-that "just a tick to re-check the deadline". In CPython it is not: once a socket read times out,
-every later read raises `cannot read from timed out object`. A job whose worker sends no byte for
-`ATLAS_REQUEST_TIMEOUT` (default 30 s) therefore fails with that error, even when the worker is
-still working. Reproduced with the stub. A stream that sends an SSE comment line at least every
-30 s is unaffected. Not checked against a real thClaws worker, which may already send keepalives.
+> **Since Atlas `4ffc61e` (#69):** a job still fails when its worker sends no byte, not even a
+> keepalive, for one `ATLAS_REQUEST_TIMEOUT` (default 30 s). Atlas intends that. What changed is
+> the error. `iter_sse` now raises `ThClawsError` with
+> `worker stream idle for <N>s: no bytes (not even a keepalive) within the request timeout`
+> instead of CPython's `cannot read from timed out object`. A stalled non-stream body read now
+> raises `response body read timed out`. Atlas's advice: keep the timeout above the worker's
+> keepalive interval (thClaws sends one every 15 s, by Atlas's account; not checked here against
+> a real thClaws worker). Under `atlas/`, only `thclaws_client.py` changed after `163a943`, and
+> no `/api/*` contract moved. Reproduced on 2026-12-03 at `4ffc61e` with the stub's
+> keepalive switched off: the job failed with `worker stream idle for 30s: …`.
 
-Frontend consequence: none in the UI; the job shows Atlas's error. The e2e stub's `hold` writes
-a comment every 10 s for this reason.
+Original finding (2026-12-02, against `163a943`, while giving the test stub a `hold`):
+`iter_sse` caught a socket read timeout and continued, and its comment called that "just a tick
+to re-check the deadline". In CPython it is not: once a socket read times out, every later read
+raises `cannot read from timed out object`, so the job failed with that error. Reproduced with
+the stub.
 
-Backend follow-up:
+Frontend consequence: none in the UI; the job shows Atlas's error text as it is. The e2e stub's
+`hold` writes an SSE comment every 10 s, inside the timeout, and keeps doing so.
 
-- Track the stream deadline without letting a socket timeout end the read, or raise a clear
-  "worker silent for N s" error instead of the CPython one.
+Backend follow-up: ~~raise a clear "worker silent for N s" error instead of the CPython one~~
+done in `4ffc61e`.
 
 ## Exit criteria for revisiting scale
 

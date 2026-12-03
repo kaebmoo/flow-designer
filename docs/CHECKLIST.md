@@ -793,8 +793,9 @@ Docs only. Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 r
       check and no mutation test: the stage adds no code. No e2e run: no route or mutation.
 - [x] Independent review of the diff by a fresh reviewer context.
 - [x] Owner confirmed the U0 gate (2026-12-01).
-- [ ] Tick in the Atlas repository later: plan §5 row U0, the plan §9 `4f39635` row, one
-      `PROGRESS.md` row and one `CHANGELOG.md` Unreleased entry.
+- [x] Ticked in the Atlas repository by its own agent (#67, `fee06b9`): plan §5 row U0, the
+      plan §9 `4f39635` row, one `PROGRESS.md` row and one `CHANGELOG.md` entry. Checked at
+      Atlas `4ffc61e`.
 
 ## Governance proof U1 — approver inbox (2026-12-01)
 
@@ -857,8 +858,8 @@ Definition of Done: Atlas `docs/plans/governance-proof-plan.md` §5 row U1 and A
   - pass 2: one new high (a stale eligibility answer) and 3 low
   - pass 3: clean
 - [x] Owner confirmed the U1 gate (2026-12-01).
-- [ ] Tick in the Atlas repository later: plan §5 row U1, one `PROGRESS.md` row and one
-      `CHANGELOG.md` Unreleased entry.
+- [x] Ticked in the Atlas repository by its own agent (#67, `fee06b9`): plan §5 row U1, one
+      `PROGRESS.md` row and one `CHANGELOG.md` entry. Checked at Atlas `4ffc61e`.
 
 ## Governance proof U2 — adopt G1 + G4 (2026-12-02)
 
@@ -945,8 +946,8 @@ ADR 0004, verified against Atlas `163a943`.
   - pass 6: clean apart from one low doc gap, fixed
   - every other finding fixed
 - [x] Owner confirmed the U2 gate (2026-12-02).
-- [ ] Tick in the Atlas repository later: plan §5 row U2, one `PROGRESS.md` row and one
-      `CHANGELOG.md` Unreleased entry.
+- [x] Ticked in the Atlas repository by its own agent (#68, `a0d741a`): plan §5 row U2, one
+      `PROGRESS.md` row and one `CHANGELOG.md` entry. Checked at Atlas `4ffc61e`.
 
 ## Retirement follow-ups and the editor lost-update fix (2026-12-02)
 
@@ -1132,3 +1133,15 @@ At the owner's request, the three items left as found by the trigger focus fix.
     `zz-live` header), the stream test's reconnect assertion and docs landed. Lint, typecheck,
     unit, stream, scan, build and format were re-run on the final tree.
 - [x] Owner confirmed the gate (2026-12-02).
+
+## Atlas `4ffc61e` update (2026-12-03)
+
+- [x] `ATLAS_LIMITATIONS.md` silent-stream entry updated for `4ffc61e`, and the new error
+      reproduced with the stub's keepalive switched off.
+- [x] U0, U1 and U2 Atlas ticks confirmed at `4ffc61e` (#67, #68); the three open items closed.
+- [x] `test:contract` against `4ffc61e`: 202 passed, 3 skipped. Docs only; `format:check` green.
+- [x] Independent review, one pass: no high or medium; 4 low, 3 fixed (scope of "only
+      `thclaws_client.py` changed", the 15 s keepalive marked as Atlas's claim, the contract run
+      recorded in `BACKEND_INTEGRATION.md`). The fourth asked for PR numbers and SHAs, which were
+      checked against the `-g1` git log.
+- [ ] Owner confirms the gate.

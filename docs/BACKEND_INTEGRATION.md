@@ -17,6 +17,11 @@ skipped, run with `ATLAS_REPO_PATH` set to a `git archive` snapshot of that comm
 existing contract test assumed that firing a trigger stamps `system:trigger`. U2 adopts G4
 below ("Gate-required workers (U2, Atlas G4 `163a943`)").
 
+Atlas `4ffc61e` check (2026-12-03): `main` after #68 (E2 harness) and #69 (the `iter_sse` idle
+error). Under `atlas/` only `thclaws_client.py` changed after `163a943`, and `openapi.yaml` is
+unchanged. `bun run test:contract` passed 202 with 3 skipped against a `git archive` snapshot
+of that commit. The new idle error is in `ATLAS_LIMITATIONS.md`.
+
 Date inspected: 2026-10-31
 
 Atlas checkout: `/Users/seal/Documents/GitHub/atlas-control-plane`

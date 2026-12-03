@@ -300,9 +300,8 @@ Close-out:
 - `BACKEND_INTEGRATION.md` records the contract run against Atlas `5cdb931`, which
   landed on Atlas `main` as `a57ebe0` (#64) with an identical `atlas/` tree. G1 adoption stays with U1 and U2; U2 also
   needs G4.
-- Still to tick in the Atlas repository (this run did not edit it): plan §5 row U0 (☐ → ✅),
-  the plan §9 row for `4f39635` (point it at this record), one `PROGRESS.md` close-out row and
-  one `CHANGELOG.md` Unreleased entry.
+- Ticked later in the Atlas repository by its own agent (#67, `fee06b9`): plan §5 row U0, the
+  plan §9 row for `4f39635`, one `PROGRESS.md` row and one `CHANGELOG.md` entry.
 - Doc drift found: `docs/README.md` said run file uploads and pack import/export were
   API-only; corrected here because this change links the record from that file. Not fixed
   here: the troubleshooting row in both web user guides (`web-user-guide-en.md:689`,
@@ -325,8 +324,8 @@ Stage U1 of the Atlas governance-proof plan (§5 row U1, ADR 0003), verified aga
   `components/atlas/approval-actions.tsx` and `run-actions.tsx` so both pages share them.
 - Not in U1: the gate inspector's `approvers` editor, Fleet `gate_required` and unguarded-node
   errors (U2, which also needs G4).
-- Still to tick in the Atlas repository: plan §5 row U1, one `PROGRESS.md` row and one
-  `CHANGELOG.md` Unreleased entry.
+- Ticked later in the Atlas repository by its own agent (#67, `fee06b9`): plan §5 row U1, one
+  `PROGRESS.md` row and one `CHANGELOG.md` entry.
 - **Gate:** confirmed by the owner on 2026-12-01. U2 still needs Atlas G4.
 
 ## Governance proof U2 — adopt G1 + G4 (2026-12-02) — Completed, gate confirmed
@@ -354,8 +353,8 @@ Atlas `163a943` (main; G1 and G4 merged, ADR 0004 decisions 12 and 13). Branch
 - Atlas checkout: `../atlas-control-plane-g4`, a `git archive` export of `163a943` read through
   the frozen `atlas-control-plane-g1` worktree. The parallel run kept `atlas-control-plane`
   untouched.
-- Still to tick in the Atlas repository: plan §5 row U2, one `PROGRESS.md` row and one
-  `CHANGELOG.md` Unreleased entry.
+- Ticked later in the Atlas repository by its own agent (#68, `a0d741a`): plan §5 row U2, one
+  `PROGRESS.md` row and one `CHANGELOG.md` entry.
 - Not covered by a test at the time: the recovery-replay code reached for real (it needs a
   paused failure; its copy is unit-tested). Closed later; see "Test-gap close-out" below.
 - **Gate:** confirmed by the owner on 2026-12-02. The clean-editor lost-update bug found in
@@ -441,3 +440,19 @@ U5 would have let a `jobs.run` holder send one ad-hoc job. On 2026-12-02 the own
 `PRODUCT.md` keeps ad-hoc job composition out of scope, and flow-designer still sends no ad-hoc
 job (so Atlas G4's `403 worker_gate_required` on `POST /api/jobs` stays unreachable from here).
 No code changed.
+
+## Atlas `4ffc61e` update (2026-12-03) — Awaiting gate
+
+Atlas `main` moved to `4ffc61e`: #68 (`a0d741a`, E2 harness and the U2 record) and #69 (the
+`iter_sse` idle-error fix flow-designer reported). Docs only on branch
+`docs/atlas-4ffc61e-update`; Atlas read from `../atlas-control-plane-4ffc61e`, a `git archive`
+export through the frozen `-g1` worktree.
+
+- `ATLAS_LIMITATIONS.md`: the silent-stream entry is struck through. Atlas fixed the error text;
+  a job still fails after one request timeout of silence, by design.
+- The open "tick in the Atlas repository" items for U0, U1 and U2 are closed. Atlas recorded
+  them in #67 and #68; the plan §5 rows, the §9 row, `PROGRESS.md` and `CHANGELOG.md` were
+  checked at `4ffc61e`.
+- `test:contract` against `4ffc61e`: 202 passed, 3 skipped. No code changed, so the rest of the
+  gate was not re-run.
+- U3 still waits for Atlas's `scripts/demo_stack.py` and `scripts/check_demo_stack.py`.
