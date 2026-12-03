@@ -488,7 +488,7 @@ archive` export through the frozen `-g1` worktree.
   input.
 - **Gate:** confirmed by the owner on 2026-12-03.
 
-## Trigger Fire sends the run input (2026-12-03) — Awaiting gate
+## Trigger Fire sends the run input (2026-12-03) — Completed, gate confirmed
 
 Found while writing the U3 runbook: the triggers page's Fire dialog always sent `payload: {}`.
 Atlas starts a fired run with the payload as its input, so a workflow whose interface requires a
@@ -510,3 +510,4 @@ flow-designer. The U3 report called this a pack limitation; it was this client's
   editor's `workflowDetail` cache key with a different shape.
 - Docs: the EN/TH guides, `BACKEND_INTEGRATION.md` (new "Trigger fire input" section) and the
   demo runbook, where firing the manual trigger is now step 5 instead of a "does not work" item.
+- **Gate:** confirmed by the owner on 2026-12-03.

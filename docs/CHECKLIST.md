@@ -1207,4 +1207,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
     was discarded and re-run alone;
   - "no test quotes the old copy" was checked with a phrase grep that missed a substring
     assertion.
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-03).
