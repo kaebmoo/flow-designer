@@ -616,7 +616,12 @@ approval ที่รออยู่ทั้งหมดและบอกไ�
 `POST /api/workflow-triggers/{id}/fire` ตรง ๆ พร้อมปุ่มคัดลอก), Fired
 (ครั้งล่าสุด/ครั้งถัดไป), Last event (status pill เดียวพร้อม error ถ้ามี),
 Enabled (switch) และปุ่มต่อแถว: Fire, History, Edit, Delete ปุ่ม **Fire** ต้องยืนยันก่อน และบอกว่าคุณจะกลายเป็นผู้เริ่ม run
-นั้น จึงตัดสินหรือ override gate ของ run ที่กันผู้เริ่ม run ไว้ไม่ได้ หลัง fire แถวนั้นจะบอกว่า run
+นั้น จึงตัดสินหรือ override gate ของ run ที่กันผู้เริ่ม run ไว้ไม่ได้ ในหน้าต่างยืนยันมีช่อง
+**Run input JSON** ซึ่ง Atlas ใช้เป็น input ของ run ช่องนี้เติม sample input ที่ workflow ประกาศไว้ให้
+หรือเป็น `{}` ถ้าไม่มีหรือหน้านี้อ่านไม่ได้ ปุ่ม **Fire trigger** จะกดไม่ได้จนกว่าจะเป็น JSON object
+และถ้าหน้านี้อ่าน input schema ที่ workflow ประกาศไว้ได้ ก็ต้องตรงกับ schema นั้นด้วย ถ้า workflow เป็น Draft
+หรือ Disabled จะมีคำเตือน เพราะ Atlas จะไม่เริ่ม run ให้ Atlas เก็บ input นี้ไว้กับการ fire และกับ run
+ที่เริ่มขึ้น แต่หน้า History ไม่แสดง input นี้ หลัง fire แถวนั้นจะบอกว่า run
 เริ่มแล้วหรือไม่ ถ้าเริ่มจะมีลิงก์ไปที่ run ถ้าไม่เริ่มจะบอกเหตุผล เช่น workflow ยังเป็น Draft หรือ
 trigger ถูกปิดอยู่ ปุ่ม **History** แสดง event ล่าสุด 50 รายการของ trigger นั้น เรียงจากใหม่ไปเก่า
 พร้อมสถานะ, run และ error โดย Atlas บันทึกการ fire แต่ละครั้งเป็น `received` แล้วตามด้วย

@@ -487,3 +487,26 @@ archive` export through the frozen `-g1` worktree.
   started a run can decide it, and the manual trigger cannot start a run because Fire sends no
   input.
 - **Gate:** confirmed by the owner on 2026-12-03.
+
+## Trigger Fire sends the run input (2026-12-03) — Awaiting gate
+
+Found while writing the U3 runbook: the triggers page's Fire dialog always sent `payload: {}`.
+Atlas starts a fired run with the payload as its input, so a workflow whose interface requires a
+field (the demo pack's "Citizen complaint intake", for one) could never be fired from
+flow-designer. The U3 report called this a pack limitation; it was this client's bug. Branch
+`fix/trigger-fire-input`, verified against Atlas `c36e9c5`.
+
+- The Fire dialog has a **Run input JSON** field. It starts from the workflow's v1
+  `interface.sample_input` (read with `editableWorkflowQuery`, seeded once after that read
+  settles), or `{}` with the reason when there is none or it cannot be read.
+- The input must be a JSON object and, when the page can read a v1 `input_schema`, pass the same
+  local check Run live test uses. Atlas stays the authority.
+- A workflow that is not Active gets a warning, tied to the Fire button with
+  `aria-describedby`. It does not block the fire.
+- A ref latch makes one confirmation one fire. The dialog scrolls inside short viewports.
+- The dialog copy no longer claims Atlas has no idempotency key (it accepts `dedupe_key`; this
+  page sends none). The Draft refusal copy names the control by its label, "Run live test".
+- The unused `workflowQuery` and `getWorkflowFn` were removed; `workflowQuery` shared the
+  editor's `workflowDetail` cache key with a different shape.
+- Docs: the EN/TH guides, `BACKEND_INTEGRATION.md` (new "Trigger fire input" section) and the
+  demo runbook, where firing the manual trigger is now step 5 instead of a "does not work" item.

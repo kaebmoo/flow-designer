@@ -82,15 +82,17 @@ set `PUBLIC_ORIGIN=http://127.0.0.1:8080` first, then start it with
    3. The run reaches the gate within seconds and waits there.
    4. Decide it in **Approvals** or on the run page. Choosing **Reject (return for revision)** ends
       the run `succeeded` without publishing; the `publish` step stays "not started".
+5. **Or fire the manual trigger**, as `demo-operator` or `demo-admin`. Go to **Triggers** and
+   press **Fire** on "Citizen complaint intake". **Run input JSON** is filled in from the same
+   sample input. Press **Fire trigger**: the row says "Run started" and links the run, which
+   waits at the gate like the one above. Without `complaint` in the input, the dialog says
+   `$: missing required property 'complaint'.` and keeps **Fire trigger** off.
 
 The plain **Reject** button is different from the "Reject (return for revision)" choice: it
 rejects the gate outright, and Atlas fails the whole run (`human approval rejected at review`).
 
 Things that do not work in this demo, by design:
 
-- **The "Citizen complaint intake" manual trigger.** **Fire** sends no input, and this workflow
-  requires `complaint`. Atlas records a `failed` event with the error
-  `$: missing required property 'complaint'` and starts no run. Use **Run live test** instead.
 - **Document Brief.** It is imported, but it collects files and needs a real thClaws worker.
 - **Separation of duties.** The pack's gate names no `approvers`, so any account allowed to
   decide can decide it, including the one that started the run. In the check above,

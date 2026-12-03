@@ -42,6 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   describeAtlasError,
   MANUALLY_FIREABLE_TRIGGER_TYPES,
@@ -59,13 +60,24 @@ import {
   type AtlasMutationError,
 } from "@/lib/atlas-mutations";
 import {
+  editableWorkflowQuery,
   TRIGGER_HISTORY_LIMIT,
   triggerEventsQuery,
   triggersQuery,
   workflowsQuery,
   workersQuery,
 } from "@/lib/atlas-queries";
-import { describeFireOutcome } from "@/lib/trigger-fire";
+import {
+  describeFireOutcome,
+  fireInputSeed,
+  workflowNotRunnableCopy,
+  type FireInputSeed,
+} from "@/lib/trigger-fire";
+import {
+  businessProjection,
+  validateInstanceAgainstSchema,
+} from "@/lib/workflow-interface-contract";
+import { parseRunInput } from "@/lib/workflow-run-contract";
 import { ATLAS_LIMIT_OPTIONS, parseLimitSearch, parseStringSearch } from "@/lib/atlas-search";
 
 export const Route = createFileRoute("/_app/triggers")({
@@ -497,7 +509,7 @@ function TriggersPage() {
                           <div className="flex items-center justify-end gap-1.5">
                             {/*
                               Every fire button goes down while one is in flight, not just this
-                              row's. Atlas has no idempotency key on `/fire`, so a second click
+                              row's. This page sends no dedupe key on `/fire`, so a second click
                               anywhere in the table is a second run. The confirmation dialog is the
                               guard before that irreversible request.
                             */}
@@ -717,68 +729,214 @@ function TriggersPage() {
         />
       ) : null}
 
-      <AlertDialog
-        open={pendingFire !== null}
-        onOpenChange={(open) => {
-          // Same rule as delete: no dismissal mid-flight, or Escape would drop the target while
-          // Atlas is still deciding and hide the result.
-          if (open || fire.isPending) return;
-          setPendingFire(null);
-        }}
-      >
-        <AlertDialogContent
+      {pendingFire ? (
+        <FireTriggerDialog
+          // Mounted per fire, so the typed input never outlives the dialog it was typed in.
+          key={pendingFire.id}
+          trigger={pendingFire}
+          pending={fire.isPending}
+          onCancel={() => setPendingFire(null)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             fireFocus.restore(newTriggerButton.current);
           }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Fire this trigger now?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This starts a real run of &ldquo;{pendingFire?.name}&rdquo;. Atlas has no idempotency
-              key on the fire endpoint, so each confirmation is a separate run — there is no undo.
-              You become the run&apos;s requester, so you cannot decide or override any of its gates
-              that exclude the requester.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={fire.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={fire.isPending}
-              onClick={(event) => {
-                // Firing is async; keep the dialog open until Atlas answers so a failure is seen.
-                event.preventDefault();
-                const target = pendingFire;
-                if (!target) return;
-                fire.mutate(
-                  { triggerId: target.id },
-                  {
-                    onSuccess: (outcome) => {
-                      setPendingFire(null);
-                      setFireOutcome({
-                        triggerId: target.id,
-                        notice: describeFireOutcome(outcome, target.name),
-                      });
-                    },
-                    onError: (error) => {
-                      setPendingFire(null);
-                      setFireOutcome({
-                        triggerId: target.id,
-                        notice: noticeFromMutationError(error),
-                      });
-                    },
-                  },
-                );
-              }}
-            >
-              {fire.isPending ? "Firing…" : "Fire trigger"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+          onFire={(payload) => {
+            const target = pendingFire;
+            fire.mutate(
+              { triggerId: target.id, payload },
+              {
+                onSuccess: (outcome) => {
+                  setPendingFire(null);
+                  setFireOutcome({
+                    triggerId: target.id,
+                    notice: describeFireOutcome(outcome, target.name),
+                  });
+                },
+                onError: (error) => {
+                  setPendingFire(null);
+                  setFireOutcome({
+                    triggerId: target.id,
+                    notice: noticeFromMutationError(error),
+                  });
+                },
+              },
+            );
+          }}
+        />
+      ) : null}
     </>
   );
 }
+
+/**
+ * Confirms a fire and collects the run input it sends.
+ *
+ * Atlas starts the run with the fire's payload as its input, so a fire with no input can only
+ * start a workflow that requires none. The input starts from the workflow's declared sample,
+ * seeded once from the first read that settles after the dialog opens (a cached copy waits for
+ * its refetch), so a late answer can never overwrite what the operator has typed. A declared
+ * input schema is checked here first, as Run live test does, so a missing field is fixed in
+ * place instead of being lost to a refused fire; Atlas's own check stays the authority.
+ */
+function FireTriggerDialog({
+  trigger,
+  pending,
+  onCancel,
+  onFire,
+  onCloseAutoFocus,
+}: {
+  trigger: TriggerView;
+  pending: boolean;
+  onCancel: () => void;
+  onFire: (payload: Record<string, unknown>) => void;
+  onCloseAutoFocus: (event: Event) => void;
+}) {
+  const workflow = useQuery(editableWorkflowQuery(trigger.workflowDefinitionId));
+  const [seed, setSeed] = useState<FireInputSeed | null>(null);
+  const [text, setText] = useState("");
+  // `pending` only turns true on a later render, so a second click in the same task would fire
+  // again. The dialog unmounts once Atlas answers, so this never needs resetting.
+  const submitting = useRef(false);
+
+  if (seed === null && !workflow.isPending && !workflow.isFetching) {
+    const next = fireInputSeed(workflow.data?.interface);
+    setSeed(next);
+    setText(next.text);
+  }
+
+  const parsed = seed === null ? null : parseRunInput(text);
+  const problems =
+    parsed === null
+      ? []
+      : !parsed.ok
+        ? [parsed.message]
+        : seed?.inputSchema
+          ? validateInstanceAgainstSchema(seed.inputSchema, businessProjection(parsed.value))
+              .filter((diagnostic) => diagnostic.severity === "error")
+              .map((diagnostic) => diagnostic.message)
+          : [];
+  const canFire = !pending && parsed !== null && parsed.ok && problems.length === 0;
+  // A fire on a Draft or Disabled workflow starts nothing; say so before the input is spent on it.
+  const status = workflow.data?.status;
+  const notRunnable =
+    status === undefined || status === "active"
+      ? null
+      : workflowNotRunnableCopy(
+          status === "draft"
+            ? "draft_requires_test_mode"
+            : status === "disabled"
+              ? "workflow_disabled"
+              : undefined,
+          status,
+        );
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        // Same rule as delete: no dismissal mid-flight, or Escape would drop the target while
+        // Atlas is still deciding and hide the result.
+        if (open || pending) return;
+        onCancel();
+      }}
+    >
+      <AlertDialogContent
+        // The input can make this taller than a short or zoomed viewport; keep the buttons reachable.
+        className="max-h-[85vh] overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>Fire this trigger now?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This starts a real run of &ldquo;{trigger.name}&rdquo;. This page sends no dedupe key,
+            so each confirmation is a separate fire — there is no undo. You become the run&apos;s
+            requester, so you cannot decide or override any of its gates that exclude the requester.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        {seed === null ? (
+          <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2
+              aria-hidden="true"
+              className="size-3 animate-spin motion-reduce:animate-none"
+            />
+            Reading the workflow&apos;s sample input…
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="fire-input">Run input JSON</Label>
+            <Textarea
+              id="fire-input"
+              spellCheck={false}
+              autoComplete="off"
+              className="min-h-40 font-mono text-xs"
+              value={text}
+              disabled={pending}
+              onChange={(event) => setText(event.target.value)}
+              aria-invalid={problems.length > 0}
+              aria-describedby={
+                problems.length > 0 ? "fire-input-hint fire-input-problem" : "fire-input-hint"
+              }
+            />
+            <p id="fire-input-hint" className="text-[11px] leading-relaxed text-muted-foreground">
+              {FIRE_INPUT_SOURCE_COPY[seed.source]} Atlas stores this JSON with the fire, and a run
+              it starts takes it as its input.
+            </p>
+            {problems.length > 0 ? (
+              <div id="fire-input-problem" role="alert" className="text-xs text-destructive">
+                <ul className="space-y-1">
+                  {problems.map((problem, index) => (
+                    <li key={index}>{problem}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {notRunnable ? (
+              // Advisory only: Atlas decides, and records a refused fire as a failed event.
+              <p
+                id="fire-run-warning"
+                data-testid="fire-run-warning"
+                className="flex gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed"
+              >
+                <AlertTriangle
+                  className="mt-0.5 size-3.5 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <span>{notRunnable}</span>
+              </p>
+            ) : null}
+          </div>
+        )}
+
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={!canFire}
+            // Announced on the control that spends the fire, like Run live test's cost note.
+            aria-describedby={notRunnable ? "fire-run-warning" : undefined}
+            onClick={(event) => {
+              // Firing is async; keep the dialog open until Atlas answers so a failure is seen.
+              event.preventDefault();
+              if (submitting.current || !canFire || !parsed?.ok) return;
+              submitting.current = true;
+              onFire(parsed.value);
+            }}
+          >
+            {pending ? "Firing…" : "Fire trigger"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+const FIRE_INPUT_SOURCE_COPY: Record<FireInputSeed["source"], string> = {
+  sample: "Prefilled from this workflow's declared sample input.",
+  none: "This workflow declares no sample input, so this starts as an empty object.",
+  unsupported:
+    "This workflow's interface is in a version this page cannot read, so this starts as an empty object.",
+  unread: "The workflow could not be read, so this starts as an empty object.",
+};
 
 // ---------------------------------------------------------------------------
 // The create/edit form.

@@ -27,7 +27,6 @@ import {
   getMetricsFn,
   getRunFn,
   getUsageFn,
-  getWorkflowFn,
   listApiTokensFn,
   listAuditFn,
   listConversationsFn,
@@ -138,14 +137,6 @@ export function workflowsQuery(params: { limit: number }) {
     queryKey: queryKeys.workflowList(params),
     queryFn: async ({ signal }) =>
       unwrap(await listWorkflowsFn({ data: { limit: params.limit }, signal })),
-    ...shared,
-  });
-}
-
-export function workflowQuery(workflowId: string) {
-  return queryOptions({
-    queryKey: queryKeys.workflowDetail(workflowId),
-    queryFn: async ({ signal }) => unwrap(await getWorkflowFn({ data: { workflowId }, signal })),
     ...shared,
   });
 }

@@ -26,7 +26,6 @@ import {
   atlasGetMetrics,
   atlasExportPack,
   atlasGetUsage,
-  atlasGetWorkflow,
   atlasGetWorkflowRun,
   atlasListApiTokens,
   atlasListAudit,
@@ -54,7 +53,6 @@ import {
   toUsageView,
   toUserAdminView,
   toWorkerView,
-  toWorkflowDetailView,
   toWorkflowView,
   toWorkspaceView,
   type ApiTokenView,
@@ -69,7 +67,6 @@ import {
   type UsageView,
   type UserAdminView,
   type WorkerView,
-  type WorkflowDetailView,
   type WorkflowView,
   type WorkspaceView,
 } from "./atlas-mappers";
@@ -229,16 +226,6 @@ export const listWorkflowsFn = createServerFn({ method: "GET" })
     async ({ data: limit }): Promise<AtlasResult<AtlasWindow<WorkflowView>>> =>
       read(async (token, options) =>
         windowOf((await atlasListWorkflows(token, { limit }, options)).map(toWorkflowView), limit),
-      ),
-  );
-
-/** `GET /api/workflows/{id}` — resolves to a `not_found` error when Atlas has no such row. */
-export const getWorkflowFn = createServerFn({ method: "GET" })
-  .validator((data: unknown) => validateId(data, "workflowId"))
-  .handler(
-    async ({ data: workflowId }): Promise<AtlasResult<WorkflowDetailView>> =>
-      read(async (token, options) =>
-        toWorkflowDetailView(await atlasGetWorkflow(token, workflowId, options)),
       ),
   );
 

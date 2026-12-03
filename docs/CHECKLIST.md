@@ -1164,3 +1164,47 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - pass 3: clean (one optional nit on ordering, taken)
   - every finding fixed
 - [x] Owner confirmed the gate (2026-12-03).
+
+## Trigger Fire sends the run input (2026-12-03)
+
+- [x] The Fire dialog sends the typed JSON object as the fire's payload. It is prefilled from
+      the workflow's declared sample input, checked against a readable v1 `input_schema`, and
+      warns when the workflow is not Active.
+- [x] Unit: `fireInputSeed` covers sample, none, unsupported and unread. E2E
+      (`trigger-followups.spec.ts`) runs against the real Atlas:
+  - the prefill and the run's stored input;
+  - the payload on the trigger event;
+  - Atlas's own refusal of `{}` through the API;
+  - invalid JSON and a missing field keeping Fire off;
+  - the Draft warning, including its accessible description, and no warning on Active;
+  - a same-task double click starting one run (3 `received` events, 2 runs).
+- [x] Mutation-tested, every one red then restored:
+  - payload dropped;
+  - seed ignoring the sample;
+  - invalid JSON not blocking;
+  - no latch;
+  - no schema check;
+  - no Draft warning;
+  - the warning on Active;
+  - the warning not on the button.
+- [x] Walked on Atlas's real demo stack (`c36e9c5`):
+  - Fire on "Citizen complaint intake" started a run that waits at the gate;
+  - a missing `complaint` kept Fire off with Atlas's message;
+  - no console errors from the page.
+- [x] Full gate against `../atlas-control-plane-c36e9c5`:
+  - lint, typecheck, test 734, test:contract 202 + 3 skipped, scan:bundle, build, test:e2e 181,
+    format:check;
+  - the last gate run caught `workflow-status.contract.test.ts` still asserting the old "Test Run"
+    copy; it now asserts "Run live test", and the contract suite was re-run green.
+- [x] Independent review until clean:
+  - pass 1: 3 medium (dialog overflow, no double-fire latch, refused input lost), 5 low;
+  - pass 2: 3 low (test coverage claim, list semantics under `role="alert"`, no Draft warning);
+  - pass 3: 1 low (warning not announced);
+  - pass 4: clean, with 2 nits not taken. A dangling `aria-describedby` exists only while Fire
+    is disabled during a refetch. The generic copy's past tense cannot be reached on `c36e9c5`.
+- [x] Lessons:
+  - an e2e run started while the gate was running collided with it (shared seed), so that gate
+    was discarded and re-run alone;
+  - "no test quotes the old copy" was checked with a phrase grep that missed a substring
+    assertion.
+- [ ] Owner confirms the gate.

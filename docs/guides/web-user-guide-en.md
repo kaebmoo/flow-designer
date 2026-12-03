@@ -637,12 +637,18 @@ workflow), Configuration (a summary; webhook rows also show the exact
 (last/next), Last event (a single status pill plus error, if any), Enabled
 (switch), and row actions: Fire, History, Edit, Delete. **Fire** asks for
 confirmation and says that you become the run's requester, so you cannot
-decide or override its gates that exclude the requester. Afterwards the row
-says whether a run started, with a link to it, or why none did, for example
-that the workflow is Draft or the trigger is disabled. **History** lists the
-trigger's latest 50 events, newest first, with their state, run and error.
-Atlas records each fire as `received`, then `started` (with its run) or
-`failed`; a fire it did not act on is `ignored`.
+decide or override its gates that exclude the requester. The dialog also holds
+the **Run input JSON** that Atlas starts the run with. It starts from the
+workflow's declared sample input, or `{}` when there is none or the page cannot
+read it. **Fire trigger** stays off until the input is a JSON object and, when
+the page can read the workflow's declared input schema, meets it. A Draft or
+Disabled workflow gets a warning, because Atlas will start no run for it.
+Atlas stores the input with the fire and with any run it starts; History does
+not show it. Afterwards the row says whether a run started, with a link to it,
+or why none did, for example that the workflow is Draft or the trigger is
+disabled. **History** lists the trigger's latest 50 events, newest first, with
+their state, run and error. Atlas records each fire as `received`, then
+`started` (with its run) or `failed`; a fire it did not act on is `ignored`.
 
 The six trigger types are unchanged from Atlas's API: `manual`, `schedule`,
 `webhook`, `workflow_run_completed`, `artifact_created`,

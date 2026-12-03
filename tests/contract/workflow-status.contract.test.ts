@@ -124,7 +124,8 @@ describe.skipIf(!available)("workflow status enforcement", () => {
     // The transport rewrote Atlas's stable {"error":"workflow_not_runnable"} body into copy
     // that names the status and the next action, and kept the body for callers that branch.
     expect(error.message).toContain("Draft");
-    expect(error.message).toContain("Test Run");
+    // Names the editor control by its label.
+    expect(error.message).toContain("Run live test");
     expect(error.body).toMatchObject({
       error: "workflow_not_runnable",
       reason: "draft_requires_test_mode",

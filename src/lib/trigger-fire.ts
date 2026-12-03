@@ -8,6 +8,48 @@
  * "a run started"; this reads which one it was.
  */
 
+import type { WorkflowEditableInterface } from "@/lib/atlas-mappers";
+
+export interface FireInputSeed {
+  text: string;
+  /** Where `text` came from, so the dialog can say why it is what it is. */
+  source: "sample" | "none" | "unsupported" | "unread";
+  /** The declared v1 `input_schema` to check the input against, if any. */
+  inputSchema: unknown;
+}
+
+/**
+ * The Fire dialog's starting input.
+ *
+ * Atlas starts the run with the fire's `payload` as its input (`fire_trigger` passes it straight
+ * to `start_workflow`), so a workflow whose interface requires a field can only be fired with
+ * that field. The workflow's declared `sample_input` is the same example Run live test offers;
+ * without one the dialog starts from an empty object. `undefined` means the workflow could not
+ * be read.
+ */
+export function fireInputSeed(
+  workflowInterface: WorkflowEditableInterface | undefined,
+): FireInputSeed {
+  if (workflowInterface?.kind !== "v1") {
+    return {
+      text: "{}\n",
+      source:
+        workflowInterface === undefined
+          ? "unread"
+          : workflowInterface.kind === "unsupported"
+            ? "unsupported"
+            : "none",
+      inputSchema: null,
+    };
+  }
+  const sample = workflowInterface.value.sample_input;
+  return {
+    text: `${JSON.stringify(sample ?? {}, null, 2)}\n`,
+    source: sample ? "sample" : "none",
+    inputSchema: workflowInterface.value.input_schema,
+  };
+}
+
 /** The fields of Atlas's fire result this client acts on. */
 export interface FireOutcome {
   runId: string | null;
@@ -18,7 +60,7 @@ export interface FireOutcome {
 /** Copy for Atlas's `workflow_not_runnable` refusal, shared by direct starts and fires. */
 export function workflowNotRunnableCopy(reason: unknown, status: unknown): string {
   return reason === "draft_requires_test_mode"
-    ? "This workflow is Draft, so production runs are blocked. Use Test Run, or set its status to Active and save."
+    ? "This workflow is Draft, so production runs are blocked. Use Run live test, or set its status to Active and save."
     : reason === "workflow_disabled"
       ? "This workflow is Disabled — every run is blocked. Set its status to Active (or Draft for test-only runs) and save."
       : `Atlas refused to run this workflow: its status is “${String(status ?? "unknown")}”. Set it to Active and save.`;

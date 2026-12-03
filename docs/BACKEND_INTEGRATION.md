@@ -642,6 +642,31 @@ Contract-tested in `tests/contract/u0-followups.contract.test.ts`.
   (`handoff_worker_id`, `handoff_workspace_id`, `handoff_job_id`, `handoff_error`). Job detail
   shows them. A running job streams over the same-origin relay `api.jobs.$id.events`.
 
+## Trigger fire input (2026-12-03, Atlas `c36e9c5`)
+
+`tests/e2e/trigger-followups.spec.ts` checks against the real Atlas: a fire without a required
+field, the sample prefill, the local schema check, the Draft warning, the payload on the run and
+on the trigger event, and the latch. `tests/unit/u0-followups.test.ts` covers the `{}` cases of
+`fireInputSeed`. The `default_reply` merge is read from Atlas's source (`atlas/workflows.py`),
+not tested here.
+
+- `fire_trigger` passes the fire's `payload` to `start_workflow` as the run input. On an enabled
+  trigger, a fire without a field the workflow's interface requires is answered 202 with a
+  `failed` event (`$: missing required property '…'`) and no run. Until 2026-12-03 the Fire
+  dialog always sent `{}`, so such a workflow could not be fired from flow-designer at all.
+- The Fire dialog now sends the JSON object typed there. It starts from the workflow's v1
+  `interface.sample_input` (read through `editableWorkflowQuery`), or `{}` when there is none,
+  the interface is a version this client cannot read, or the workflow cannot be read. A v1
+  `input_schema` is checked locally first, with the same validator Run live test uses; Atlas's
+  check stays the authority. A workflow whose status is not Active gets a warning, tied to the
+  Fire button, since Atlas starts no run for it.
+- Atlas stores the payload on the trigger event, and a run it starts takes the payload as its
+  input.
+- One confirmation is one fire: a ref latch stops a second click in the same task. The page sends
+  no `dedupe_key`.
+- When the workflow has a `default_reply` and the payload brings no `_meta.reply`, Atlas merges
+  the default into the run's stored input.
+
 ## Atlas workflow templates (F3, 2026-12-02, Atlas `163a943`)
 
 - `GET /api/workflow-templates` returns `{templates: [{id, name, description, graph, policy}]}`

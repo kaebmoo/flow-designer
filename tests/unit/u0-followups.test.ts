@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { jobDetailNeedsPolling, toJobDetailView, toTriggerEventView } from "@/lib/atlas-mappers";
 import type { AtlasJob, AtlasTriggerEvent } from "@/lib/atlas-types";
-import { describeFireOutcome, toFireOutcome } from "@/lib/trigger-fire";
+import { describeFireOutcome, fireInputSeed, toFireOutcome } from "@/lib/trigger-fire";
 import { toAtlasTemplateView } from "@/lib/workflow-examples";
 import { returnFocusTarget } from "@/hooks/use-return-focus";
 
@@ -65,6 +65,42 @@ describe("trigger fire outcome (F1)", () => {
       ).description,
     ).toBe("Atlas recorded the fire as failed: boom");
     expect(describeFireOutcome(toFireOutcome({}), "T").title).toBe("No run started");
+  });
+});
+
+describe("trigger fire input", () => {
+  const schema = { type: "object", required: ["complaint"] };
+
+  it("starts from the workflow's declared sample input, checked against its schema", () => {
+    const seed = fireInputSeed({
+      kind: "v1",
+      value: { schema_version: 1, input_schema: schema, sample_input: { complaint: "Noise" } },
+    });
+    expect(seed).toEqual({
+      text: '{\n  "complaint": "Noise"\n}\n',
+      source: "sample",
+      inputSchema: schema,
+    });
+  });
+
+  it("starts from an empty object, and says why, without a usable sample", () => {
+    expect(
+      fireInputSeed({ kind: "v1", value: { schema_version: 1, input_schema: schema } }),
+    ).toEqual({ text: "{}\n", source: "none", inputSchema: schema });
+    expect(fireInputSeed({ kind: "absent" })).toEqual({
+      text: "{}\n",
+      source: "none",
+      inputSchema: null,
+    });
+    expect(fireInputSeed(undefined)).toEqual({ text: "{}\n", source: "unread", inputSchema: null });
+    // A format this client cannot read is neither offered as an example nor checked against.
+    expect(
+      fireInputSeed({
+        kind: "unsupported",
+        schemaVersion: 2,
+        raw: { schema_version: 2, input_schema: schema, sample_input: { complaint: "x" } },
+      }),
+    ).toEqual({ text: "{}\n", source: "unsupported", inputSchema: null });
   });
 });
 
