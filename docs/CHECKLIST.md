@@ -1163,4 +1163,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - pass 2: 4 low and 1 nit (all wording)
   - pass 3: clean (one optional nit on ordering, taken)
   - every finding fixed
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-03).

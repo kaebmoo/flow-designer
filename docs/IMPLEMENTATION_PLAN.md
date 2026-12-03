@@ -458,7 +458,7 @@ export through the frozen `-g1` worktree.
 - U3 still waits for Atlas's `scripts/demo_stack.py` and `scripts/check_demo_stack.py`.
 - **Gate:** confirmed by the owner on 2026-12-03.
 
-## Governance proof U3 — demo stack runbook (2026-12-03) — Awaiting gate
+## Governance proof U3 — demo stack runbook (2026-12-03) — Completed, gate confirmed
 
 Atlas landed `scripts/demo_stack.py` and `scripts/check_demo_stack.py` at `c36e9c5` (#70). This
 is the flow-designer half: `docs/runbooks/demo-stack.md`, on branch
@@ -486,3 +486,4 @@ archive` export through the frozen `-g1` worktree.
 - Seen and documented, not changed: the pack's gate names no `approvers`, so the account that
   started a run can decide it, and the manual trigger cannot start a run because Fire sends no
   input.
+- **Gate:** confirmed by the owner on 2026-12-03.
