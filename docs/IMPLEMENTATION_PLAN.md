@@ -441,7 +441,7 @@ U5 would have let a `jobs.run` holder send one ad-hoc job. On 2026-12-02 the own
 job (so Atlas G4's `403 worker_gate_required` on `POST /api/jobs` stays unreachable from here).
 No code changed.
 
-## Atlas `4ffc61e` update (2026-12-03) — Awaiting gate
+## Atlas `4ffc61e` update (2026-12-03) — Completed, gate confirmed
 
 Atlas `main` moved to `4ffc61e`: #68 (`a0d741a`, E2 harness and the U2 record) and #69 (the
 `iter_sse` idle-error fix flow-designer reported). Docs only on branch
@@ -456,3 +456,4 @@ export through the frozen `-g1` worktree.
 - `test:contract` against `4ffc61e`: 202 passed, 3 skipped. No code changed, so the rest of the
   gate was not re-run.
 - U3 still waits for Atlas's `scripts/demo_stack.py` and `scripts/check_demo_stack.py`.
+- **Gate:** confirmed by the owner on 2026-12-03.

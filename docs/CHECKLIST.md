@@ -1144,4 +1144,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
       `thclaws_client.py` changed", the 15 s keepalive marked as Atlas's claim, the contract run
       recorded in `BACKEND_INTEGRATION.md`). The fourth asked for PR numbers and SHAs, which were
       checked against the `-g1` git log.
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-03).
