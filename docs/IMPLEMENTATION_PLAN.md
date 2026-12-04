@@ -512,7 +512,7 @@ flow-designer. The U3 report called this a pack limitation; it was this client's
   demo runbook, where firing the manual trigger is now step 5 instead of a "does not work" item.
 - **Gate:** confirmed by the owner on 2026-12-03.
 
-## Demo gate separation of duties (2026-12-03) — Awaiting gate
+## Demo gate separation of duties (2026-12-03) — Completed, gate confirmed
 
 Atlas `659174f` (#72) answered two U3 asks. Its demo stack now sets the stored copy of the demo
 gate's `approvers` to `{"roles": ["approver"], "exclude_requester": true}` (the bundled pack is
@@ -532,4 +532,4 @@ read from `../atlas-control-plane-659174f`.
   flow-designer still offers **Admin override…**, because Atlas never returns a run's requester.
   The dialog warns that Atlas refuses a requester's override, and shows "Not allowed" when it
   does.
-- **Gate:** awaiting the owner's confirmation.
+- **Gate:** confirmed by the owner on 2026-12-04.

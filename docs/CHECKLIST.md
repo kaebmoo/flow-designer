@@ -1235,4 +1235,4 @@ At the owner's request, the three items left as found by the trigger focus fix.
   - pass 1: 4 low ("only `demo-approver` decides" contradicted the override, the header
     overstated what was clicked, the fire rule's evidence and name, P3 not cited), 6 nits;
   - pass 2: clean, with 4 optional nits, all taken.
-- [ ] Owner confirms the gate.
+- [x] Owner confirmed the gate (2026-12-04).
